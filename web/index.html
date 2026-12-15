@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar Engine — test client</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; padding: 24px; display: grid; gap: 16px; max-width: 980px; margin-inline: auto; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  canvas { width: 512px; max-width: 100%; aspect-ratio: 1; background: #1112; border-radius: 12px; }
+  .panel { display: grid; gap: 12px; min-width: 280px; flex: 1; }
+  fieldset { border: 1px solid #8884; border-radius: 10px; display: grid; gap: 8px; }
+  button { padding: 8px 12px; border-radius: 8px; border: 1px solid #8886; cursor: pointer; font: inherit; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { font-size: .9rem; opacity: .8; min-height: 1.2em; }
+  .warn { color: #b26b00; font-size: .9rem; }
+  label { font-size: .9rem; }
+  textarea { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #8886; resize: vertical; }
+</style>
+</head>
+<body>
+<h1>Avatar Engine — test client</h1>
+<div class="row">
+  <canvas id="view" width="512" height="512"></canvas>
+  <div class="panel">
+    <fieldset>
+      <legend>1. Avatar photo</legend>
+      <input type="file" id="photo" accept="image/*">
+      <label><input type="checkbox" id="consent"> This is my face, or I have the person's permission to animate it.</label>
+      <button id="create" disabled>Create avatar</button>
+      <div id="warnings"></div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Make it talk</legend>
+      <textarea id="text" rows="3" placeholder="Type something for the avatar to say…">Bob, maybe five pretty bright moons will rise over the valley.</textarea>
+      <button id="say" disabled>Say it (built-in voice + phoneme visemes)</button>
+      <label><input type="checkbox" id="novis"> Ignore visemes (audio-only mouth, for comparison)</label>
+      <hr style="width:100%;border:0;border-top:1px solid #8884">
+      <input type="file" id="audiofile" accept="audio/*">
+      <button id="play" disabled>Play audio file</button>
+      <button id="mic" disabled>Use microphone</button>
+      <button id="stop" disabled>Stop</button>
+    </fieldset>
+    <div id="status"></div>
+  </div>
+</div>
+<script>
+const RATE = 16000, FPS = 25, SPF = RATE / FPS;
+const $ = id => document.getElementById(id);
+const canvas = $("view"), ctx2d = canvas.getContext("2d");
+const status = msg => ($("status").textContent = msg);
+
+let avatarId = null, ws = null, audioCtx = null;
+let samplesSent = 0;          // audio samples sent to the server so far
+let frames = new Map();       // frame index -> ImageBitmap
+let latest = -1;              // highest frame index received
+let mode = "idle";            // idle | file | mic
+let fileStart = null;         // {ctxTime, frame} when file playback starts
+let idleTimer = null, micNode = null, micStream = null, fileSource = null;
+
+function updateButtons() {
+  $("create").disabled = !($("photo").files.length && $("consent").checked);
+  const ready = ws && ws.readyState === 1;
+  $("play").disabled = !ready || !$("audiofile").files.length || mode !== "idle";
+  $("say").disabled = !ready || !$("text").value.trim() || mode !== "idle";
+  $("mic").disabled = !ready || mode !== "idle";
+  $("stop").disabled = mode === "idle";
+}
+["photo", "consent", "audiofile"].forEach(id => $(id).addEventListener("change", updateButtons));
+$("text").addEventListener("input", updateButtons);
+
+function send(float32) {
+  const pcm = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) pcm[i] = Math.max(-1, Math.min(1, float32[i])) * 32767;
+  ws.send(pcm.buffer);
+  samplesSent += float32.length;
+}
+
+// Keep the avatar alive (blinking) between utterances by streaming silence.
+function startIdle() {
+  stopIdle();
+  let next = performance.now();
+  idleTimer = setInterval(() => {
+    if (mode !== "idle" || !ws || ws.readyState !== 1) return;
+    const now = performance.now();
+    let n = 0;
+    while (next <= now) { next += 1000 / FPS; n++; }
+    if (n) send(new Float32Array(SPF * Math.min(n, 5)));
+  }, 20);
+}
+function stopIdle() { clearInterval(idleTimer); idleTimer = null; }
+
+$("create").onclick = async () => {
+  status("Finding the face…");
+  const body = new FormData();
+  body.append("image", $("photo").files[0]);
+  body.append("consent", "true");
+  const r = await fetch("/avatars", { method: "POST", body });
+  const j = await r.json();
+  if (!r.ok) { status("Error: " + (j.detail || r.status)); return; }
+  avatarId = j.id;
+  $("warnings").innerHTML = j.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
+  const img = new Image();
+  img.onload = () => ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.src = `/avatars/${avatarId}.jpg`;
+  connect();
+};
+
+function connect() {
+  if (ws) ws.close();
+  frames.clear(); latest = -1; samplesSent = 0;
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${avatarId}`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { status("Connected. Play a file or use the microphone."); updateButtons(); startIdle(); };
+  ws.onclose = () => { status("Disconnected."); stopIdle(); updateButtons(); };
+  ws.onmessage = async ev => {
+    if (typeof ev.data === "string") { status("Server: " + ev.data); return; }
+    const idx = new DataView(ev.data).getUint32(0, true);
+    const bmp = await createImageBitmap(new Blob([ev.data.slice(4)], { type: "image/jpeg" }));
+    frames.set(idx, bmp);
+    latest = Math.max(latest, idx);
+  };
+  requestAnimationFrame(draw);
+}
+
+// Pick the frame that matches what the listener is hearing right now.
+let shown = -1;
+function draw() {
+  let want = latest;
+  if (mode === "file" && fileStart) {
+    const t = audioCtx.currentTime - fileStart.ctxTime;
+    want = t < 0 ? fileStart.frame - 1 : fileStart.frame + Math.floor(t * FPS);
+    want = Math.min(want, latest);
+  }
+  if (want !== shown && frames.has(want)) {
+    ctx2d.drawImage(frames.get(want), 0, 0, canvas.width, canvas.height);
+    shown = want;
+  }
+  for (const k of frames.keys()) if (k < want - 2) { frames.get(k).close?.(); frames.delete(k); }
+  if (ws && ws.readyState <= 1) requestAnimationFrame(draw);
+}
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new AudioContext({ sampleRate: RATE });
+  return audioCtx;
+}
+
+// Stream a whole clip (16 kHz mono) to the server, with optional viseme timings,
+// and play it locally in sync with the returned frames.
+async function playClip(mono, visemes) {
+  const ac = getCtx();
+  await ac.resume();
+  mode = "file"; updateButtons();
+  // Align to a frame boundary, then stream the whole clip; the server renders
+  // faster than real time, so frames arrive ahead of playback.
+  const pad = (SPF - (samplesSent % SPF)) % SPF;
+  if (pad) send(new Float32Array(pad));
+  const startFrame = samplesSent / SPF;
+  if (visemes) ws.send(JSON.stringify({ type: "visemes", offset: samplesSent, segments: visemes }));
+  for (let i = 0; i < mono.length; i += SPF * 25) send(mono.subarray(i, i + SPF * 25));
+  const tail = (SPF - (samplesSent % SPF)) % SPF;
+  if (tail) send(new Float32Array(tail));
+  const endFrame = samplesSent / SPF;
+  const buf = ac.createBuffer(1, mono.length, RATE);
+  buf.copyToChannel(mono, 0);
+  fileSource = ac.createBufferSource();
+  fileSource.buffer = buf;
+  fileSource.connect(ac.destination);
+  const when = ac.currentTime + 0.3;  // head start so the first frames are in
+  fileStart = { ctxTime: when, frame: startFrame };
+  fileSource.start(when);
+  status(`Playing (${(mono.length / RATE).toFixed(1)}s)${visemes ? " with visemes" : ""}…`);
+  fileSource.onended = () => {
+    const wait = setInterval(() => { if (latest >= endFrame - 1) { clearInterval(wait); stopAll(); } }, 50);
+  };
+}
+
+$("play").onclick = async () => {
+  const ac = getCtx();
+  await ac.resume();
+  const buf = await ac.decodeAudioData(await $("audiofile").files[0].arrayBuffer());
+  await playClip(buf.getChannelData(0), null);   // decoded at the context rate (16 kHz)
+};
+
+$("say").onclick = async () => {
+  $("say").disabled = true;
+  status("Synthesising…");
+  const r = await fetch("/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ text: $("text").value }) });
+  const j = await r.json();
+  if (!r.ok) { status("Error: " + (j.detail || r.status)); updateButtons(); return; }
+  const bytes = Uint8Array.from(atob(j.audio), c => c.charCodeAt(0));
+  const pcm = new Int16Array(bytes.buffer);
+  const mono = Float32Array.from(pcm, v => v / 32768);
+  await playClip(mono, $("novis").checked ? null : j.visemes);
+};
+
+const workletSrc = `
+class Tap extends AudioWorkletProcessor {
+  process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
+}
+registerProcessor("tap", Tap);`;
+
+$("mic").onclick = async () => {
+  const ac = getCtx();
+  await ac.resume();
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { status("Microphone blocked: " + e.message); return; }
+  await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc], { type: "text/javascript" })));
+  micNode = new AudioWorkletNode(ac, "tap");
+  let pending = [];
+  micNode.port.onmessage = e => {
+    pending.push(e.data);
+    const n = pending.reduce((a, b) => a + b.length, 0);
+    if (n >= SPF) {
+      const all = new Float32Array(n); let o = 0;
+      for (const p of pending) { all.set(p, o); o += p.length; }
+      pending = [];
+      send(all);
+    }
+  };
+  ac.createMediaStreamSource(micStream).connect(micNode);
+  mode = "mic"; updateButtons();
+  status("Listening — talk and watch the avatar.");
+};
+
+function stopAll() {
+  if (fileSource) { try { fileSource.stop(); } catch {} fileSource = null; }
+  if (micNode) { micNode.disconnect(); micNode = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  fileStart = null; mode = "idle"; updateButtons();
+  status("Ready.");
+}
+$("stop").onclick = stopAll;
+</script>
+</body>
+</html>

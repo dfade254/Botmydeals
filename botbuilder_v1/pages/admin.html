@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin · Bot Builder</title><link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head><body>
+<header class="top"><a class="brand" href="/">Bot Builder</a><nav><a href="/create">Create a bot</a></nav></header>
+<main><h1>Admin</h1>
+<form id="login" class="card" style="max-width:380px"><label>Admin password</label><input type="password" id="pw"><p><button>Open</button> <span id="err" class="warn"></span></p></form>
+<div id="out" class="card" hidden><table id="t"></table></div>
+</main>
+<script>
+document.getElementById("login").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/admin/bots", { headers: { "X-Admin-Password": document.getElementById("pw").value } });
+    document.getElementById("t").innerHTML = "<tr><th>Bot</th><th>Type</th><th>Plan</th><th>Minutes</th><th>Conversations</th><th>Leads</th><th>Created</th></tr>" +
+      r.bots.map(b => `<tr><td><a href="/talk/${esc(b.slug)}" target="_blank">${esc(b.name)}</a><br><span class="muted">${esc(b.business)}</span></td>
+        <td><span class="pill">${esc(b.type)}</span></td><td>${esc(b.plan)}</td>
+        <td>${b.minutes_used.toFixed(1)} / ${b.minutes_allowance}</td><td>${b.conversations}</td><td>${b.leads}</td>
+        <td>${new Date(b.created * 1000).toLocaleDateString()}</td></tr>`).join("");
+    document.getElementById("login").hidden = true; document.getElementById("out").hidden = false;
+  } catch (err) { document.getElementById("err").textContent = err.message; }
+};
+</script></body></html>

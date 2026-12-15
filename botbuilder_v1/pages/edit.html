@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edit bot · Bot Builder</title><link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head><body>
+<header class="top"><a class="brand" href="/">Bot Builder</a><nav><a id="talkLink" target="_blank">Open visitor page</a></nav></header>
+<main>
+<h1 id="title">Your bot</h1><p class="lead" id="err"></p>
+<div id="body" hidden>
+  <div class="row">
+    <div class="card"><b>Minutes this month</b><p><span id="used"></span> of <span id="allow"></span></p><div class="bar"><div id="usebar"></div></div></div>
+    <div class="card"><b>Conversations</b><p id="nconv" style="font-size:24px;margin:6px 0"></p></div>
+    <div class="card"><b>Leads</b><p id="nleads" style="font-size:24px;margin:6px 0"></p></div>
+  </div>
+  <h2>Settings</h2>
+  <form id="f" class="card">
+    <div class="row"><div><label>Bot name</label><input type="text" name="name"></div><div><label>Business</label><input type="text" name="business"></div></div>
+    <label>About</label><textarea name="about"></textarea>
+    <label>Offer</label><textarea name="offer"></textarea>
+    <label>FAQ <small>"Q:" and "A:" lines</small></label><textarea name="faq"></textarea>
+    <div id="stepsWrap"><label id="stepsLabel">Slides</label><textarea name="steps" style="min-height:140px"></textarea></div>
+    <label>Checkout link</label><input type="url" name="checkout_url">
+    <p><button>Save</button> <span id="saved" class="muted"></span></p>
+  </form>
+  <h2>Portrait</h2>
+  <form id="pf" class="card row" style="align-items:center">
+    <img id="portrait" style="max-width:140px;border-radius:10px;flex:0 0 140px">
+    <div><input type="file" name="image" accept="image/*" required>
+      <label style="font-weight:400"><input type="checkbox" name="consent" required> I have the right to animate this face.</label>
+      <button>Replace portrait</button> <span id="pstatus" class="muted"></span></div>
+  </form>
+  <h2>Leads</h2><div class="card"><table id="leads"><tr><th>Email</th><th>Note</th><th>When</th></tr></table></div>
+  <h2>Conversations</h2><div class="card" id="convs"></div>
+</div>
+</main>
+<script>
+const slug = location.pathname.split("/").pop();
+const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+const H = { "X-Owner-Token": token };
+const f = document.getElementById("f"), $ = id => document.getElementById(id);
+let data;
+const when = ts => new Date(ts * 1000).toLocaleString();
+async function load() {
+  try { data = await api(`/api/bots/${slug}/owner`, { headers: H }); }
+  catch (e) { $("err").textContent = "Can't open this bot: " + e.message + ". Use the private edit link you got when you created it."; return; }
+  const b = data.bot, c = b.content;
+  $("body").hidden = false; $("title").textContent = `${b.name} · ${b.business}`;
+  $("talkLink").href = `/talk/${slug}`; $("portrait").src = `/avatars/${b.avatar_id}.jpg?${Date.now()}`;
+  $("used").textContent = data.usage.minutes_used.toFixed(1); $("allow").textContent = data.usage.minutes_allowance;
+  $("usebar").style.width = Math.min(100, 100 * data.usage.minutes_used / data.usage.minutes_allowance) + "%";
+  $("nconv").textContent = data.conversations.length; $("nleads").textContent = data.leads.length;
+  f.name.value = b.name; f.business.value = b.business; f.about.value = c.about; f.offer.value = c.offer;
+  f.faq.value = faqToText(c.faq); f.checkout_url.value = b.checkout_url || "";
+  $("stepsWrap").hidden = b.type === "sales"; $("stepsLabel").textContent = b.type === "course" ? "Lessons" : "Slides";
+  f.steps.value = blocksToText(b.type === "course" ? c.lessons : c.slides);
+  $("leads").innerHTML = "<tr><th>Email</th><th>Note</th><th>When</th></tr>" +
+    data.leads.map(l => `<tr><td>${esc(l.email)}</td><td>${esc(l.note)}</td><td>${when(l.ts)}</td></tr>`).join("");
+  $("convs").innerHTML = data.conversations.map(cv => `<details><summary>${when(cv.started)} · ${(cv.seconds / 60).toFixed(1)} min · ${cv.lines.filter(l => l.role === "user").length} messages</summary>` +
+    cv.lines.map(l => `<div class="line"><b>${l.role === "user" ? "Visitor" : l.role === "bot" ? "Bot" : "·"}</b> ${esc(l.text)}</div>`).join("") + "</details>").join("") || '<p class="muted">No conversations yet.</p>';
+}
+f.onsubmit = async e => {
+  e.preventDefault();
+  const steps = parseBlocks(f.steps.value), t = data.bot.type;
+  const body = { name: f.name.value, business: f.business.value, checkout_url: f.checkout_url.value,
+    content: { about: f.about.value, offer: f.offer.value, faq: parseFaq(f.faq.value),
+               slides: t === "webinar" ? steps : [], lessons: t === "course" ? steps : [] } };
+  try { await api(`/api/bots/${slug}`, { method: "PUT", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        $("saved").textContent = "Saved. New conversations use it."; load(); }
+  catch (err) { $("saved").textContent = err.message; }
+};
+$("pf").onsubmit = async e => {
+  e.preventDefault(); const pf = e.target, fd = new FormData();
+  fd.append("image", pf.image.files[0]); fd.append("consent", pf.consent.checked ? "true" : "false");
+  $("pstatus").textContent = "Building…";
+  try { const r = await api(`/api/bots/${slug}/portrait`, { method: "POST", headers: H, body: fd });
+        $("pstatus").textContent = r.warnings.join(" ") || "Done."; load(); }
+  catch (err) { $("pstatus").textContent = err.message; }
+};
+load();
+</script></body></html>

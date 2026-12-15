@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talk</title><link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script>
+<style>
+  main { max-width:1180px; }
+  .stage { display:grid; grid-template-columns: minmax(300px, 480px) 1fr; gap:20px; align-items:start; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .face { position:relative; aspect-ratio:1; background:#ddd; border-radius:14px; overflow:hidden; }
+  .face canvas, .face img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .face .badge { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; padding:3px 8px; border-radius:6px; }
+  .face .start { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.25); }
+  .controls { display:flex; gap:8px; margin-top:12px; } .controls input { flex:1; }
+  #mic.on { background:#c62828; border-color:#c62828; }
+  .side { display:flex; flex-direction:column; gap:16px; }
+  #slide { min-height:180px; } #slide h3 { margin:0 0 8px; font-size:22px; }
+  #transcript { height:300px; overflow:auto; } .me { color:var(--accent); }
+  #checkout { font-size:17px; padding:12px 22px; }
+  .lessons li.done { color:var(--ok); } .lessons li.done::after { content:" ✓"; }
+</style></head><body>
+<main>
+  <h1 id="title">…</h1>
+  <p class="muted" id="sub">You're talking to an AI assistant.</p>
+  <div class="stage">
+    <div>
+      <div class="face">
+        <img id="poster" alt="">
+        <canvas id="cv" width="512" height="512"></canvas>
+        <span class="badge">AI assistant</span>
+        <div class="start" id="startWrap"><button id="start">Start conversation</button></div>
+      </div>
+      <form class="controls" id="say"><input type="text" id="text" placeholder="Type a message…" autocomplete="off" disabled>
+        <button id="send" disabled>Send</button></form>
+      <div class="controls">
+        <button type="button" class="ghost" id="mic" disabled>🎤 Talk</button>
+        <button type="button" class="ghost" id="stop" disabled>Stop</button>
+        <label class="muted" style="margin:0;font-weight:400;align-self:center"><input type="checkbox" id="barge"> Interrupt by voice (use headphones)</label>
+      </div>
+      <p class="muted" id="state" style="font-size:13px"></p>
+    </div>
+    <div class="side">
+      <div class="card" id="slideCard" hidden><div id="slide"></div></div>
+      <div class="card" id="lessonCard" hidden><b>Lessons</b><ol class="lessons" id="lessons"></ol></div>
+      <div class="card" id="checkoutCard" hidden><p style="margin-top:0">Ready when you are:</p>
+        <a class="btn" id="checkout" target="_blank" rel="noopener noreferrer">Go to checkout</a></div>
+      <div class="card"><b>Conversation</b><div id="transcript"></div></div>
+    </div>
+  </div>
+</main>
+<script>
+const slug = location.pathname.split("/").pop();
+const SR = 16000, SPF = 640;
+const $ = id => document.getElementById(id);
+const cv = $("cv"), g = cv.getContext("2d");
+let bot, ws, ctx, anchor = null;
+let frames = new Map();             // frame index -> ImageBitmap
+let sources = [];                   // {src, pos, end}
+let timed = [];                     // {at, fn} run when playback reaches `at`
+let speechEnd = 0, lastDrawn = -1;
+
+function nowSample() { return anchor === null ? 0 : Math.max(0, (ctx.currentTime - anchor) * SR); }
+function speaking() { return nowSample() < speechEnd; }
+function at(sample, fn) { timed.push({ at: sample, fn }); timed.sort((a, b) => a.at - b.at); }
+
+function addLine(role, text) {
+  const d = document.createElement("div"); d.className = "line" + (role === "user" ? " me" : "");
+  d.innerHTML = `<b>${role === "user" ? "You" : esc(bot.name)}</b> ${esc(text)}`;
+  $("transcript").appendChild(d); $("transcript").scrollTop = 1e9;
+}
+
+(async () => {
+  bot = await api(`/api/bots/${slug}`);
+  document.title = `${bot.name} · ${bot.business}`;
+  $("title").textContent = `${bot.name} · ${bot.business}`;
+  $("poster").src = `/avatars/${bot.avatar_id}.jpg`;
+  if (bot.type === "course" && bot.lessons.length) {
+    $("lessonCard").hidden = false;
+    $("lessons").innerHTML = bot.lessons.map((l, i) => `<li id="lesson${i}">${esc(l.title)}</li>`).join("");
+  }
+})();
+
+$("start").onclick = () => {
+  ctx = new AudioContext();
+  $("startWrap").remove(); $("poster").hidden = true;
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live/${slug}`);
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = onMessage;
+  ws.onclose = () => { $("state").textContent = "Conversation ended."; for (const id of ["text", "send", "mic", "stop"]) $(id).disabled = true; stopMic(); };
+  for (const id of ["text", "send", "stop"]) $(id).disabled = false;
+  $("mic").disabled = !Recognition;
+  if (!Recognition) $("mic").title = "Voice input needs Chrome, Edge or Safari";
+  requestAnimationFrame(draw);
+};
+
+function onMessage(ev) {
+  if (typeof ev.data === "string") return onJson(JSON.parse(ev.data));
+  const dv = new DataView(ev.data), kind = dv.getUint8(0), pos = dv.getUint32(1, true);
+  if (kind === 70) {                                   // "F": frame
+    if (anchor === null) anchor = ctx.currentTime + 0.1 - pos * SPF / SR;
+    createImageBitmap(new Blob([new Uint8Array(ev.data, 5)], { type: "image/jpeg" })).then(b => {
+      const old = frames.get(pos); if (old) old.close(); frames.set(pos, b);
+    });
+  } else if (kind === 65) {                            // "A": speech audio
+    const pcm = new Int16Array(ev.data.slice(5)), n = pcm.length;
+    const buf = ctx.createBuffer(1, n, SR), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) ch[i] = pcm[i] / 32768;
+    if (anchor === null) anchor = ctx.currentTime + 0.1 - pos / SR;
+    let t = anchor + pos / SR;
+    if (t < ctx.currentTime + 0.005) { anchor += ctx.currentTime + 0.03 - t; t = anchor + pos / SR; }  // late: slide the clock
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(t);
+    const rec = { src, pos, end: pos + n }; sources.push(rec);
+    src.onended = () => { sources = sources.filter(s => s !== rec); };
+    speechEnd = Math.max(speechEnd, pos + n);
+  }
+}
+
+function onJson(m) {
+  if (m.type === "hello") { $("state").textContent = m.brain === "offline" ? "Demo mode: offline responder (no AI model configured)." : ""; }
+  else if (m.type === "say") { if (m.role === "user") addLine("user", m.text); else at(m.at, () => addLine("bot", m.text)); }
+  else if (m.type === "ui") at(m.at, () => ui(m));
+  else if (m.type === "cut") cut(m.at);
+  else if (m.type === "limit") { $("state").textContent = m.text; }
+}
+
+function ui(m) {
+  if (m.action === "checkout") { $("checkout").href = m.url; $("checkoutCard").hidden = false; }
+  else if (m.action === "slide") { $("slideCard").hidden = false; $("slide").innerHTML = `<h3>${esc(m.title)}</h3><p>${esc(m.body)}</p>`; }
+  else if (m.action === "progress") { const li = $(`lesson${m.lesson}`); if (li) li.classList.add("done"); }
+}
+
+function cut(s) {                      // drop everything from sample s on
+  for (const r of sources) {
+    if (r.pos >= s) { try { r.src.stop(); } catch {} }
+    else if (r.end > s) { try { r.src.stop(anchor + s / SR); } catch {} }
+  }
+  for (const k of [...frames.keys()]) if (k * SPF >= s) { frames.get(k).close(); frames.delete(k); }
+  timed = timed.filter(e => e.at < s);
+  speechEnd = Math.min(speechEnd, s);
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (anchor === null) return;
+  const s = nowSample();
+  while (timed.length && timed[0].at <= s) timed.shift().fn();
+  let f = Math.floor(s / SPF);
+  while (f >= 0 && !frames.has(f) && f > lastDrawn - 2) f--;   // newest frame we have at or before now
+  if (frames.has(f) && f !== lastDrawn) { g.drawImage(frames.get(f), 0, 0, cv.width, cv.height); lastDrawn = f; }
+  for (const k of frames.keys()) if (k < f - 3) { frames.get(k).close(); frames.delete(k); }
+  $("stop").disabled = !speaking();
+}
+
+function send(text) {
+  text = text.trim(); if (!text || !ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: "user", text, at: Math.floor(nowSample()) }));
+}
+$("say").onsubmit = e => { e.preventDefault(); send($("text").value); $("text").value = ""; };
+$("stop").onclick = () => ws && ws.send(JSON.stringify({ type: "stop", at: Math.floor(nowSample()) }));
+
+// Voice input: the browser's speech recognition (Chrome sends audio to its
+// speech service). Production: stream mic audio to the server for STT instead.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopMic() { if (rec) { rec.onend = null; rec.stop(); rec = null; } $("mic").classList.remove("on"); $("mic").textContent = "🎤 Talk"; }
+$("mic").onclick = () => {
+  if (rec) return stopMic();
+  rec = new Recognition(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1], text = r[0].transcript.trim();
+    const barge = $("barge").checked;
+    if (speaking() && !barge) return;                 // ignore the bot's own voice
+    if (!r.isFinal) { if (barge && speaking() && text.split(" ").length >= 2) $("stop").click(); return; }
+    send(text);
+  };
+  rec.onend = () => { if (rec) rec.start(); };       // keep listening
+  rec.start(); $("mic").classList.add("on"); $("mic").textContent = "🎤 Listening… (click to stop)";
+};
+</script></body></html>

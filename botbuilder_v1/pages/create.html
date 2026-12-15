@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create a bot · Bot Builder</title><link rel="stylesheet" href="/static/style.css"><script src="/static/common.js"></script></head><body>
+<header class="top"><a class="brand" href="/">Bot Builder</a><nav><a href="/create">Create a bot</a><a href="/admin">Admin</a></nav></header>
+<main>
+<h1>Create a bot</h1><p class="lead">Takes about two minutes. You can change everything later from your private edit link.</p>
+<form id="f" class="card">
+  <label>What kind of bot?</label>
+  <div class="types">
+    <label><input type="radio" name="type" value="sales" checked> <b>Sales</b><br><span class="muted">Answers questions, shows checkout</span></label>
+    <label><input type="radio" name="type" value="course"> <b>Course</b><br><span class="muted">Teaches lessons, tracks progress</span></label>
+    <label><input type="radio" name="type" value="webinar"> <b>Webinar</b><br><span class="muted">Presents slides, takes questions</span></label>
+  </div>
+  <div class="row">
+    <div><label>Bot name <small>what it calls itself</small></label><input type="text" name="name" required maxlength="60" placeholder="Maya"></div>
+    <div><label>Business name</label><input type="text" name="business" required maxlength="120" placeholder="Northwind Coaching"></div>
+  </div>
+  <label>About the business <small>what you do, who it's for</small></label>
+  <textarea name="about" placeholder="We help freelance designers find steady clients with a 6-week program..."></textarea>
+  <label>The offer <small>what you sell, price, what's included, refund policy</small></label>
+  <textarea name="offer" placeholder="The 6-week program is $499 and includes weekly group calls, templates and a 30-day refund."></textarea>
+  <label>FAQ <small>"Q:" and "A:" lines</small></label>
+  <textarea name="faq" placeholder="Q: How long does it take?&#10;A: Six weeks, about three hours a week."></textarea>
+  <div data-for="webinar course"><label><span data-for="webinar">Slides</span><span data-for="course">Lessons</span> <small>one block each, blank line between; first line is the title</small></label>
+  <textarea name="steps" style="min-height:140px" placeholder="Why most freelancers stall&#10;They rely on referrals, so work comes in waves...&#10;&#10;The three-channel system&#10;Pick one outbound, one content and one partner channel..."></textarea></div>
+  <label>Checkout link <small>optional, e.g. a Stripe Payment Link (https://…)</small></label>
+  <input type="url" name="checkout_url" placeholder="https://buy.stripe.com/...">
+  <label>Portrait <small>face the camera, closed mouth, even light, plain background</small></label>
+  <input type="file" name="image" accept="image/*" required>
+  <label style="font-weight:400"><input type="checkbox" name="consent" value="true" required> This is my own face, an AI-generated face, or I have the person's permission to animate it.</label>
+  <p style="margin-top:18px"><button id="go">Create bot</button> <span id="status" class="muted"></span></p>
+</form>
+<div id="done" class="card" hidden>
+  <h2 class="ok">Your bot is ready</h2>
+  <p>Share this link with visitors: <a id="talk" target="_blank"></a></p>
+  <p><b>Your private edit link</b>: save it now, it's shown only once. Anyone with it can edit the bot.<br><a id="edit" target="_blank"></a></p>
+  <p id="warn" class="warn"></p>
+</div>
+</main>
+<script>
+const f = document.getElementById("f");
+function syncType() {
+  const t = f.type.value;
+  document.querySelectorAll("[data-for]").forEach(el => el.hidden = !el.dataset.for.split(" ").includes(t));
+}
+f.querySelectorAll("input[name=type]").forEach(r => r.onchange = syncType); syncType();
+f.onsubmit = async (e) => {
+  e.preventDefault();
+  const fd = new FormData(), t = f.type.value;
+  for (const k of ["type", "name", "business", "about", "offer", "checkout_url"]) fd.append(k, f[k].value);
+  fd.append("faq", JSON.stringify(parseFaq(f.faq.value)));
+  const steps = JSON.stringify(parseBlocks(f.steps.value));
+  fd.append("slides", t === "webinar" ? steps : "[]");
+  fd.append("lessons", t === "course" ? steps : "[]");
+  fd.append("consent", f.consent.checked ? "true" : "false");
+  fd.append("image", f.image.files[0]);
+  const st = document.getElementById("status"), go = document.getElementById("go");
+  go.disabled = true; st.textContent = "Building your avatar…";
+  try {
+    const r = await api("/api/bots", { method: "POST", body: fd });
+    const base = location.origin;
+    document.getElementById("talk").textContent = base + r.talk_url; document.getElementById("talk").href = r.talk_url;
+    document.getElementById("edit").textContent = base + r.edit_url; document.getElementById("edit").href = r.edit_url;
+    document.getElementById("warn").textContent = (r.warnings || []).join(" ");
+    f.hidden = true; document.getElementById("done").hidden = false;
+  } catch (err) { st.textContent = err.message; st.className = "warn"; go.disabled = false; }
+};
+</script></body></html>

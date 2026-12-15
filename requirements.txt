@@ -1,0 +1,11 @@
+numpy
+scipy
+opencv-python-headless
+mediapipe
+fastapi
+uvicorn[standard]
+python-multipart
+anthropic>=2.21
+httpx
+# tests
+pytest

@@ -1,0 +1,208 @@
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <div class="brand"><span class="logo" id="logo" aria-hidden="true">N</span><span id="brandName">Northwind Coaching</span></div>
+  <div class="bar-r">
+    <span class="livepill" id="livePill" hidden><i></i><span id="liveWord">Live</span> <span id="clock">0:00</span></span>
+    <span id="soundSlot"></span>
+  </div>
+</div></header>
+
+<!-- the presenter: moved between the landing, stage and end screen -->
+<div id="faceHome" hidden>
+  <div class="face" id="face">
+    <div class="cam" id="cam">
+      <canvas id="gl" width="512" height="512" role="img" aria-label="Animated AI host"></canvas>
+      <canvas id="ov" width="512" height="512" aria-hidden="true"></canvas>
+    </div>
+    <span class="state" id="stateTag" hidden></span>
+    <span class="capsOnly" id="capsOnly" hidden title="Sound isn't available in this app. Claude's voice plays in Chrome or Edge on a computer.">Captions only</span>
+    <div class="think" id="think" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="caps" id="caps" hidden aria-hidden="true"><span id="capText"></span></div>
+    <button type="button" class="overlayBtn play" id="facePlay" aria-label="Start"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></button>
+    <button type="button" class="overlayBtn" id="hear" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span id="hearLbl">Tap to hear Maya</span></button>
+    <div class="lower3"><b id="l3name">Maya</b><span class="tag">AI host</span></div>
+  </div>
+</div>
+
+<main id="main">
+<!-- ============ landing ============ -->
+<section class="landing" id="landing"><div class="wrap">
+  <div class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow" id="eyebrow">Interactive training</p>
+      <h1 id="title">Get Steady Clients</h1>
+      <p class="lede" id="tagline"></p>
+      <div class="learn" id="learnWrap"><h3 id="learnH">What you'll learn</h3><ol id="learn"></ol></div>
+      <div class="cta-row">
+        <button class="btn primary lg" id="start">Start the webinar</button>
+        <span class="resume" id="resumeNote" hidden></span>
+      </div>
+      <p class="hostline" id="hostline"></p>
+    </div>
+    <div class="hero-media"><div class="faceSlot" id="faceLanding"></div></div>
+  </div>
+  <div class="proof" id="proof"></div>
+</div></section>
+
+<!-- ============ live stage ============ -->
+<section class="stage" id="stage" hidden><div class="wrap">
+  <div class="grid">
+    <div class="main">
+      <div class="screen" id="screen"><article class="slide" id="slideCard" aria-live="polite"></article></div>
+      <div class="controls" id="controls" role="toolbar" aria-label="Presentation controls">
+        <button type="button" class="btn ic quiet" id="playBtn" aria-label="Pause"></button>
+        <button type="button" class="btn ic quiet" id="slidePrev" aria-label="Previous slide"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button type="button" class="btn ic quiet" id="slideNext" aria-label="Next slide"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="chapters" id="chapters"></div>
+        <span class="count" id="slideNo">1 / 4</span>
+        <button type="button" class="btn ic quiet tog" id="ccBtn" aria-pressed="true" aria-label="Captions" title="Captions (C)"><span class="cc">CC</span></button>
+        <button type="button" class="btn quiet danger end" id="end">End</button>
+      </div>
+    </div>
+    <aside class="side" aria-label="Talk to the host">
+      <div class="faceSlot" id="faceStage"></div>
+      <div class="chips" id="chips" aria-label="Suggested questions"></div>
+      <form class="ask" id="form">
+        <input id="text" placeholder="Ask anything…" autocomplete="off" disabled aria-label="Ask a question">
+        <button type="button" class="btn ic" id="mic" hidden aria-label="Talk (Space)" title="Talk (Space)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button class="btn ic primary" id="send" disabled aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+      <div id="salesEnd" hidden style="display:flex;justify-content:flex-end"><button type="button" class="btn quiet danger" id="endChat">End chat</button></div>
+      <p class="hint" id="talkHint" hidden>Press Space or tap Maya, then talk. It sends when you pause.</p>
+      <div class="panel">
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" id="tabT" aria-selected="true" aria-controls="paneT">Transcript</button>
+          <button role="tab" id="tabL" aria-selected="false" aria-controls="paneL">Lessons</button>
+          <button role="tab" id="tabN" aria-selected="false" aria-controls="paneN">My notes</button>
+        </div>
+        <div class="tabpane" id="paneT" role="tabpanel"><div id="log" aria-live="polite"></div><p class="empty" id="logEmpty">The conversation appears here.</p></div>
+        <div class="tabpane" id="paneL" role="tabpanel" hidden><p class="diag" id="meterLbl">0% complete</p><div class="meter"><i id="meter" style="width:0"></i></div><ol class="lessons" id="lessons"></ol></div>
+        <div class="tabpane" id="paneN" role="tabpanel" hidden><label class="diag" for="notes">Saved on this device as you type.</label><textarea class="notes" id="notes" placeholder="Jot down what you want to remember…"></textarea></div>
+      </div>
+    </aside>
+    <div class="salesPanel" id="salesPanel">
+      <p class="eyebrow">The offer</p>
+      <h2 id="spTitle"></h2>
+      <p class="lede" id="spLede"></p>
+      <ul class="incl" id="spIncl"></ul>
+      <a class="btn buy lg" id="spJoin" target="_blank" rel="noopener noreferrer">Join</a>
+      <p class="guar" id="spGuar"></p>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ end screen ============ -->
+<section class="ended" id="ended" hidden><div class="wrap"><div class="endgrid">
+  <div class="faceSlot" id="faceEnded"></div>
+  <div>
+    <p class="eyebrow" id="endEyebrow">That's a wrap</p>
+    <h1 id="endTitle">Thanks for watching</h1>
+    <p class="lede" id="endLede"></p>
+    <ul class="recap" id="recap"></ul>
+    <div class="endActions">
+      <button class="btn" id="endMail"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email me the notes</button>
+      <a class="btn" id="endBook" target="_blank" rel="noopener noreferrer" hidden>Book a call</a>
+      <button class="btn quiet" id="again">↻ Watch again</button>
+    </div>
+    <div class="offerBox" id="endOffer" hidden>
+      <h3 id="eoTitle"></h3><p class="price" id="eoPrice"></p>
+      <ul class="incl" id="eoIncl"></ul>
+      <a class="btn buy lg" id="eoJoin" target="_blank" rel="noopener noreferrer" style="width:100%">Join</a>
+      <p class="guar" id="eoGuar"></p>
+    </div>
+    <div class="cert" id="cert" hidden>
+      <small>Certificate of completion</small>
+      <h3 id="certCourse"></h3>
+      <p>This certifies that</p>
+      <input id="certName" placeholder="Type your name" aria-label="Your name for the certificate" maxlength="60">
+      <p id="certLine"></p>
+    </div>
+  </div>
+</div></div></section>
+</main>
+
+<footer><div class="wrap">
+  <span id="copy">© Northwind Coaching</span>
+  <span id="disclose">Maya is an AI host, not a person. Conversations may be used to improve this page.</span>
+  <button class="link" id="hostBtn">Host tools</button>
+</div></footer>
+
+<!-- offer card -->
+<div class="offer" id="offer" role="dialog" aria-labelledby="offerTitle" hidden>
+  <button type="button" class="x" id="offerClose" aria-label="Close">×</button>
+  <span class="unlock">✦ Offer unlocked</span>
+  <h3 id="offerTitle">Steady Clients</h3>
+  <p class="sub" id="offerSub">Tap below to join. The session keeps going.</p>
+  <ul class="incl" id="offerIncl"></ul>
+  <a class="btn buy" id="offerJoin" target="_blank" rel="noopener noreferrer">Join now →</a>
+  <button type="button" class="btn sec" id="offerMail">Email me the details</button>
+  <p class="fine"><span>🔒 Secure checkout</span><span id="offerGuar">30-day money-back guarantee</span></p>
+</div>
+<div class="dock" id="dock" hidden><div class="wrap">
+  <div class="what"><b id="dockWhat">Steady Clients</b><span id="dockSub">30-day money-back guarantee</span></div>
+  <button type="button" class="btn" id="emailBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span id="emailLbl">Email</span></button>
+  <a class="btn buy" id="buy" target="_blank" rel="noopener noreferrer">Join now</a>
+</div></div>
+
+<!-- host tools -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="hostDrawer" hidden aria-label="Host tools">
+  <header><b>Host tools</b><button class="btn ic quiet" id="hostClose" aria-label="Close host tools">✕</button></header>
+  <p class="muted">Only you see this panel. Visitors see a clean page.</p>
+  <h4>Format</h4>
+  <div class="seg"><button data-type="webinar" aria-pressed="false">Webinar</button><button data-type="course" aria-pressed="false">Course</button><button data-type="sales" aria-pressed="false">Sales</button></div>
+  <h4>Content</h4>
+  <button class="btn" id="editBtn" style="width:100%">Edit what Maya knows, slides and offer…</button>
+  <h4>Brand</h4>
+  <div class="field"><label for="accent">Accent colour</label><input type="color" id="accent" value="#7c8cff"></div>
+  <div class="field"><label for="logoTxt">Logo letters</label><input type="text" id="logoTxt" maxlength="2"></div>
+  <h4>Analytics <small id="statsScope">· this browser only</small></h4>
+  <div id="statsBox"></div>
+  <button class="btn quiet" id="statsReset" style="margin-top:8px">Reset analytics</button>
+  <div id="ownerBox" hidden>
+    <h4>Your page</h4>
+    <div class="field"><label for="visitorLink">Link to share with visitors</label><input id="visitorLink" readonly onclick="this.select()"></div>
+    <p class="diag">Keep this owner link private: anyone with it can edit the bot.</p>
+    <p class="diag" id="spendInfo"></p>
+    <button class="btn quiet" id="leadsBtn" style="margin-top:8px">Download emails (CSV)</button>
+    <h4>Host's face</h4>
+    <div class="field"><label for="portraitFile">Front-facing head-and-shoulders photo</label><input type="file" id="portraitFile" accept="image/jpeg,image/png"></div>
+    <label class="diag" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="portraitOk"> This is me, or I have the person's permission to use their likeness as an AI host.</label>
+    <button class="btn quiet" id="portraitBtn" style="margin-top:8px">Use this photo</button>
+    <p class="diag" id="portraitMsg" role="status"></p>
+  </div>
+  <h4>Pre-recorded voice</h4>
+  <p class="diag" id="recInfo"></p>
+  <button class="btn quiet" id="recScript" style="margin-top:8px">Download the lines to pre-record</button>
+  <h4>Diagnostics</h4>
+  <p class="diag" id="status"></p>
+  <p class="diag" style="margin-top:8px">Sample business and demo content. This page runs in your browser, so lip-sync is estimated from the words being spoken.</p>
+</aside>
+
+<dialog id="emailDlg">
+  <form method="dialog" id="emailForm">
+    <h2 id="emailH">Get the notes by email</h2>
+    <p style="color:var(--mut)">Leave your email and the team will send the key points and follow up. In this demo it's only kept on this page.</p>
+    <label for="emailIn">Email</label><input id="emailIn" name="email" type="email" autocomplete="email" required>
+    <div class="btns"><button value="save" class="btn primary">Send me the notes</button><button value="cancel" class="btn quiet" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="edit">
+  <form method="dialog" id="editForm">
+    <h2>Edit this page</h2>
+    <label>Headline</label><input name="title">
+    <label>Promise <small>one sentence under the headline</small></label><input name="tagline">
+    <div class="row"><div><label>Host name</label><input name="name"></div><div><label>Business</label><input name="business"></div></div>
+    <label>About the business</label><textarea name="about"></textarea>
+    <label>The offer <small>what you sell, price, refund policy</small></label><textarea name="offer"></textarea>
+    <label>What's included <small>one per line, shown on the offer card</small></label><textarea name="includes"></textarea>
+    <div class="row"><div><label>Guarantee line</label><input name="guarantee"></div><div><label>Book-a-call link <small>optional, https://</small></label><input name="booking" type="url"></div></div>
+    <label>FAQ <small>"Q:" and "A:" lines; the questions become suggestion chips</small></label><textarea name="faq" style="min-height:130px"></textarea>
+    <label id="stepsLabel">Slides <small>one block each, blank line between, first line is the title. Start a title with [cards] or [statement] to pick a layout.</small></label><textarea name="steps" style="min-height:150px"></textarea>
+    <label>Testimonials <small>one per line: quote — name, role. Use real ones only.</small></label><textarea name="testimonials"></textarea>
+    <div class="row"><div><label>Checkout link <small>https:// only</small></label><input name="checkout" type="url"></div><div><label>Checkout button text</label><input name="cta"></div></div>
+    <div class="btns"><button value="save" id="save" class="btn primary">Save and restart</button><button value="cancel" class="btn quiet" formnovalidate>Cancel</button><button type="button" class="btn quiet" id="reset">Reset to sample</button></div>
+  </form>
+</dialog>
