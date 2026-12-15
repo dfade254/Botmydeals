@@ -126,7 +126,13 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .frame iframe{border:0;width:100%;height:100%;background:#0b0d12;transition:width .2s}
 .frame.phone iframe{width:390px;max-width:100%}
 .pvToggle{display:none}
-@media(max-width:820px){.pvToggle{display:inline-flex}.preview{position:static}.frame{height:78vh}}
+#pvClose{display:none}
+body.full{overflow:hidden}
+body.full .preview{display:block!important;position:fixed;inset:0;z-index:30;background:var(--bg);padding:10px 12px 12px;margin:0}
+body.full .frame{height:calc(100vh - 66px);min-height:0}
+body.full #pvClose{display:inline-flex}
+body.full .preview .hint{display:none}
+@media(max-width:820px){.pvToggle{display:inline-flex}body:not(.full) .preview{position:static}body:not(.full) .frame{height:78vh}}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 .empty{color:var(--mute);padding:20px 0}
@@ -191,6 +197,7 @@ dialog::backdrop{background:#0008}
       <select id="botPick" aria-label="Bot to edit" style="width:auto"></select>
       <button class="btn sm" id="undo" disabled>Undo</button>
       <button class="btn sm pvToggle" id="pvToggle">Show preview</button>
+      <button class="btn sm pri" id="pvFull">▶ Preview full screen</button>
     </div>
   </div>
   <div class="builder" id="builder">
@@ -201,6 +208,7 @@ dialog::backdrop{background:#0008}
         <b>Live preview</b>
         <div class="seg" role="group" aria-label="Preview size"><button id="pvDesk" aria-pressed="true">Desktop</button><button id="pvPhone" aria-pressed="false">Phone</button></div>
         <button class="btn sm" id="pvReload">Restart</button>
+        <button class="btn sm pri" id="pvClose">Close preview</button>
       </div>
       <div class="frame" id="frame"><iframe id="pv" src="bot.html#preview" title="Live preview of the bot page"></iframe></div>
       <p class="hint">In this preview the host uses your browser's voice and scripted answers. On your server she uses your recorded voice and Claude Haiku. <a href="https://claude.ai/artifact/WyeBRF3Kw4ZoHdHFbCrkPk">Open the full demo</a> to hear Claude's voice and answers.</p>
@@ -349,7 +357,7 @@ function botRows(compact) {
       <td><span class="pill ${b.status}">${b.status === "live" ? "Live" : "Draft"}</span></td><td class="n">${num(b.st.visits)}</td>
       ${compact ? "" : `<td class="n">${b.st.visits ? Math.round(b.st.done * 100) + "%" : "–"}</td>`}<td class="n">${num(b.st.leads)}</td><td class="n">${money(spendOf(b))}</td>
       ${compact ? "" : `<td class="n">${recCount(b)} of ${lines}</td>`}
-      <td><div class="acts"><button class="btn sm" data-edit="${esc(b.id)}">Edit</button>${compact ? "" : `<button class="btn sm" data-dup="${esc(b.id)}">Duplicate</button><button class="btn sm" data-del="${esc(b.id)}">Delete</button>`}</div></td></tr>`;
+      <td><div class="acts"><button class="btn sm" data-pv="${esc(b.id)}">Preview</button><button class="btn sm" data-edit="${esc(b.id)}">Edit</button>${compact ? "" : `<button class="btn sm" data-dup="${esc(b.id)}">Duplicate</button><button class="btn sm" data-del="${esc(b.id)}">Delete</button>`}</div></td></tr>`;
     }).join("") + `</tbody></table></div>`;
 }
 function renderOverview() {
@@ -377,7 +385,8 @@ function meter(label, v, cap) {
 // ---------- bots ----------
 function renderBots() { $("botTable").innerHTML = `<div class="card">${botRows(false)}</div>`; }
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-edit],[data-dup],[data-del]"); if (!t) return;
+  const t = e.target.closest("[data-edit],[data-dup],[data-del],[data-pv]"); if (!t) return;
+  if (t.dataset.pv) { state.edit = t.dataset.pv; save(); if (location.hash !== "#build") { pendingFull = true; location.hash = "build"; } else { renderBuilder(); openFull(); } return; }
   if (t.dataset.edit) { state.edit = t.dataset.edit; state.step = 0; save(); location.hash = "build"; }
   if (t.dataset.dup) { const b = structuredClone(byId(t.dataset.dup)); b.id = uid(b.bot.title + " copy"); b.bot.title += " (copy)"; b.status = "draft"; b.st = { visits: 0, done: 0, scripted: 0, ai: 0, leads: 0 }; state.bots.push(b); save(); renderBots(); toast("Duplicated as a draft"); }
   if (t.dataset.del) { const b = byId(t.dataset.del); $("dlgH").textContent = `Delete ${b.bot.title || "this bot"}?`; $("dlgP").textContent = "Its link stops working and its leads are removed. This can't be undone."; $("dlg").dataset.id = b.id; $("dlg").showModal(); }
@@ -569,6 +578,12 @@ addEventListener("message", e => { if (e.source === $("pv").contentWindow && e.d
 $("pvReload").onclick = () => { pvReady = false; $("pv").src = "bot.html#preview"; };
 const size = phone => { $("frame").classList.toggle("phone", phone); $("pvPhone").setAttribute("aria-pressed", phone); $("pvDesk").setAttribute("aria-pressed", !phone); };
 $("pvPhone").onclick = () => size(true); $("pvDesk").onclick = () => size(false);
+let pendingFull = false;
+function openFull() { document.body.classList.add("full"); sendPreview(true); $("pvClose").focus(); }
+function closeFull() { document.body.classList.remove("full"); $("pvFull").focus(); }
+$("pvFull").onclick = openFull; $("pvClose").onclick = closeFull;
+addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("full")) closeFull(); });
+addEventListener("hashchange", () => { if (pendingFull) { pendingFull = false; openFull(); } else document.body.classList.remove("full"); });
 $("pvToggle").onclick = () => { const on = $("builder").classList.toggle("pv"); $("pvToggle").textContent = on ? "Back to editing" : "Show preview"; };
 
 // ---------- leads ----------
