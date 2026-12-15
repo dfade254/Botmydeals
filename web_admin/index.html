@@ -148,7 +148,7 @@ dialog::backdrop{background:#0008}
   <nav class="views" aria-label="Admin sections">
     <a href="#overview">Overview</a><a href="#bots">Bots</a><a href="#build">Build a bot</a><a href="#leads">Leads</a><a href="#limits">Costs &amp; limits</a>
   </nav>
-  <span class="sample">Preview with sample data</span>
+  <span class="sample" id="syncNote">Saved in this browser</span>
 </div></header>
 
 <main>
@@ -322,7 +322,64 @@ function fresh() {
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
 if (!state || !Array.isArray(state.bots)) state = fresh();
 for (const b of state.bots) { if (b.rec === "all") b.rec = scriptLines(b); if (!Array.isArray(b.rec)) b.rec = []; delete b.recorded; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} cloudSync(); };
+
+// ---------- your bots in your Claude account (follows you to any browser) ----------
+// The three sample bots stay in this browser. Every bot you make is one private document in
+// data/users/<you>/, which only you can read. lastWritten holds what this browser last saved
+// or saw for each bot, so our own saves coming back are not mistaken for changes.
+const SAMPLE_IDS = new Set(SAMPLE_BOTS.map(b => b.id));
+let db = null, me = null, lastWritten = {}, gone = new Set(), cloudTimer = null, firstSnap = true;
+const mine = () => state.bots.filter(b => !SAMPLE_IDS.has(b.id));
+const note = t => { $("syncNote").textContent = t; };
+function cloudSync() {
+  if (!db || !me || firstSnap) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(async () => {
+    const here = new Set();
+    try {
+      for (const b of mine()) {
+        here.add(b.id); const json = JSON.stringify(b);
+        if (lastWritten[b.id] === json) continue;
+        lastWritten[b.id] = json;
+        await db.doc(`data/users/${me}/${b.id}`).set({ json, updated: Date.now() });
+      }
+      for (const id of Object.keys(lastWritten)) if (!here.has(id)) { delete lastWritten[id]; gone.add(id); await db.doc(`data/users/${me}/${id}`).delete(); }
+      note("Saved to your account");
+    } catch { note("Couldn't save to your account: saved in this browser"); }
+  }, 700);
+}
+function fromCloud(snap) {
+  if (snap.metadata?.fromCache) return;
+  const cloud = {};
+  for (const d of snap.docs) { try { const b = JSON.parse(d.data().json); if (b && b.id === d.id && b.bot && TYPES[b.type]) cloud[d.id] = b; } catch {} }
+  let changed = false;
+  const typingIn = id => id === state.edit && document.activeElement?.closest?.("#form");
+  for (const b of mine()) {
+    const c = cloud[b.id];
+    if (!c) { if (lastWritten[b.id] && !firstSnap) { state.bots = state.bots.filter(x => x !== b); delete lastWritten[b.id]; changed = true; } continue; }
+    const json = JSON.stringify(c);
+    if (json !== lastWritten[b.id] && json !== JSON.stringify(b) && !typingIn(b.id)) { state.bots[state.bots.indexOf(b)] = c; changed = true; }
+    lastWritten[b.id] = json;
+  }
+  for (const [id, c] of Object.entries(cloud)) if (!byId(id) && !gone.has(id)) { state.bots.push(c); lastWritten[id] = JSON.stringify(c); changed = true; }
+  const wasFirst = firstSnap; firstSnap = false;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  if (wasFirst) cloudSync();                    // bots made in this browser before, not yet in your account
+  note("Saved to your account");
+  if (changed && !document.activeElement?.closest?.("#form")) route(true);
+}
+(async () => {
+  if (!window.claude?.use) return;
+  try {
+    const [d, u] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!d || !u) { note("Saved in this browser only (sign in to save to your account)"); return; }
+    me = await u.id(); if (!me) return;
+    db = d; note("Loading your bots…");
+    const t = setTimeout(() => note("Saved in this browser (your account isn't answering)"), 10000);
+    db.collection(`data/users/${me}`).onSnapshot(s => { clearTimeout(t); fromCloud(s); }, () => { clearTimeout(t); note("Saved in this browser (couldn't reach your account)"); });
+  } catch { note("Saved in this browser"); }
+})();
 const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2200); };
 // Claude answers cost Haiku + live voice + mic; scripted answers are free once recorded, else spoken live.
 const spendOf = b => b.st.ai * PER_Q + (recDone(b) ? 0 : b.st.scripted * 140 * PRICE.ttsChar);
@@ -333,12 +390,12 @@ const byId = id => state.bots.find(b => b.id === id);
 
 // ---------- routing ----------
 const VIEWS = ["overview", "bots", "build", "leads", "limits"];
-function route() {
+function route(keepScroll) {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   document.querySelectorAll("section[data-view]").forEach(s => s.classList.toggle("on", s.dataset.view === v));
   document.querySelectorAll("nav.views a").forEach(a => a.getAttribute("href") === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   ({ overview: renderOverview, bots: renderBots, build: renderBuilder, leads: renderLeads, limits: renderLimits })[v]();
-  scrollTo(0, 0);
+  if (!keepScroll) scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
 
@@ -514,7 +571,7 @@ function listEditor(k, label, arr, add) {
 }
 function snapshot() { undoStack.push(JSON.stringify(cur())); if (undoStack.length > 60) undoStack.shift(); $("undo").disabled = false; }
 let typing = null;
-function edited(rerender) { save(); sendPreview(); const b = cur(); document.querySelectorAll("#metro button").forEach((m, i) => m.classList.toggle("ok", !!stopOk(STOPS[i].k, b))); if (rerender) renderBuilder(); else { $("bTitle").textContent = b.bot.title ? `Editing ${b.bot.title}` : "Build a bot"; } }
+function edited(rerender) { save(); sendPreview(); const b = cur(); document.querySelectorAll("#metro button").forEach((m, i) => m.classList.toggle("ok", !!stopOk(STOPS[i].k, b))); if (rerender) renderBuilder(); else { $("bTitle").textContent = b.bot.title ? `Editing ${b.bot.title}` : "Build a bot"; const o = [...$("botPick").options].find(x => x.value === b.id); if (o) o.textContent = b.bot.title || "Untitled bot"; } }
 function wireStep() {
   const b = cur(), o = b.bot, F = $("form");
   F.oninput = e => {
