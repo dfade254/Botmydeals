@@ -9,3 +9,9 @@ samples/
 *.env
 !.env.example
 web_demo/narration/
+
+# DispoHype Live
+.dev.vars
+node_modules/
+dispohype-live/public/vendor/
+.wrangler/

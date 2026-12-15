@@ -8,6 +8,11 @@ on 4 CPU cores (≈35 fps at 512×512, where 25 fps is needed). Its quality come
 geometry and shading, not from a neural network. The architecture is built so that a GPU
 model can replace the renderer without touching anything else.
 
+## DispoHype Live
+
+Live broadcasting for the DispoHype Bubble app (LiveKit + a Cloudflare Worker, no Bubble streaming plugin) is in
+[`dispohype-live/`](dispohype-live/README.md).
+
 ## Bot Builder
 
 The full product (sales, course and webinar bots with create, talk, edit and admin pages) is in

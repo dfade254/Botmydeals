@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>DispoHype Live — Watch (demo)</title>
+<link rel="stylesheet" href="/demo.css">
+<script src="/sdk/dispohype-live.js"></script>
+</head>
+<body>
+<div id="stage" class="stage"></div>
+
+<div id="gate" class="gate">
+  <form id="f" autocomplete="off">
+    <h1 class="brand">DispoHype <b>Live</b></h1>
+    <p class="lead">Join the test broadcast.</p>
+    <label for="room">Room</label>
+    <input id="room" required pattern="[A-Za-z0-9_\-]{1,64}" value="test-room">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="40" value="Viewer">
+    <label for="pass">Demo passcode</label>
+    <input id="pass" type="password" required>
+    <button class="go" type="submit">Watch</button>
+    <p id="err" class="err" role="alert"></p>
+  </form>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (q.get('room')) $('room').value = q.get('room');
+  $('pass').value = h.get('p') || sessionStorage.getItem('dhl-pass') || '';
+  if (h.get('p')) history.replaceState(null, '', location.pathname + location.search); // keep the passcode out of history
+
+  async function demoToken(room, name, passcode) {
+    var r = await fetch('/api/demo-token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: room, name: name, role: 'viewer', passcode: passcode }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(r.status + ' ' + (j.error || 'token request failed'));
+    return j;
+  }
+
+  // "Watch" is a tap, which also unlocks audio playback on iOS/Chrome autoplay rules.
+  $('f').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var room = $('room').value.trim(), name = $('name').value.trim(), pass = $('pass').value;
+    $('err').textContent = '';
+    var first;
+    try { first = await demoToken(room, name, pass); } catch (err) { $('err').textContent = err.message; return; }
+    sessionStorage.setItem('dhl-pass', pass);
+    $('gate').classList.add('hidden');
+    DispoHypeLive.configure({ debug: q.has('debug') });
+    DispoHypeLive.init({
+      role: 'viewer', container: '#stage', room: room,
+      credentials: first,
+      tokenProvider: function () { return first ? (function (c) { first = null; return c; })(first) : demoToken(room, name, pass); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

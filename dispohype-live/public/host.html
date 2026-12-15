@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>DispoHype Live — Host (demo)</title>
+<link rel="stylesheet" href="/demo.css">
+<script src="/sdk/dispohype-live.js"></script>
+</head>
+<body>
+<div id="stage" class="stage"></div>
+<button id="share" class="share hidden" type="button">Copy viewer link</button>
+
+<div id="gate" class="gate">
+  <form id="f" autocomplete="off">
+    <h1 class="brand">DispoHype <b>Live</b></h1>
+    <p class="lead">Phase 1 test: broadcast from this device, watch from another.</p>
+    <label for="room">Room</label>
+    <input id="room" required pattern="[A-Za-z0-9_\-]{1,64}" value="test-room">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="40" value="Host">
+    <label for="pass">Demo passcode</label>
+    <input id="pass" type="password" required>
+    <button class="go" type="submit">Continue</button>
+    <p id="err" class="err" role="alert"></p>
+  </form>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  if (q.get('room')) $('room').value = q.get('room');
+  $('pass').value = sessionStorage.getItem('dhl-pass') || '';
+
+  async function demoToken(room, name, role, passcode) {
+    var r = await fetch('/api/demo-token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: room, name: name, role: role, passcode: passcode }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(r.status + ' ' + (j.error || 'token request failed'));
+    return j;
+  }
+
+  $('f').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var room = $('room').value.trim(), name = $('name').value.trim(), pass = $('pass').value;
+    $('err').textContent = '';
+    try { await demoToken(room, name, 'host', pass); } catch (err) { $('err').textContent = err.message; return; }
+    sessionStorage.setItem('dhl-pass', pass);
+    $('gate').classList.add('hidden');
+    $('share').classList.remove('hidden');
+    DispoHypeLive.configure({ debug: q.has('debug') });
+    DispoHypeLive.init({
+      role: 'host', container: '#stage', room: room, name: name,
+      tokenProvider: function () { return demoToken(room, name, 'host', pass); }
+    });
+    $('share').onclick = async function () {
+      var link = location.origin + '/watch.html?room=' + encodeURIComponent(room) + '#p=' + encodeURIComponent(pass);
+      try { await navigator.clipboard.writeText(link); $('share').textContent = 'Link copied'; }
+      catch (_) { prompt('Viewer link', link); }
+      setTimeout(function () { $('share').textContent = 'Copy viewer link'; }, 2000);
+    };
+  });
+})();
+</script>
+</body>
+</html>

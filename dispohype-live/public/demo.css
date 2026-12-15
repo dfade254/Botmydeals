@@ -1,0 +1,19 @@
+/* Shell for the Phase 1 demo pages (the stage itself is styled by the SDK). */
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:"Inter","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+.stage{position:fixed;inset:0;height:100dvh}
+.gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#000;z-index:10}
+.gate form{width:100%;max-width:360px}
+.brand{font-weight:800;letter-spacing:-.03em;font-size:28px;margin:0 0 4px}
+.brand b{color:#00FF00;font-weight:800}
+.lead{color:rgba(255,255,255,.6);margin:0 0 28px;font-size:15px;line-height:1.5}
+label{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.55);margin:0 0 8px}
+input{width:100%;height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:#0d0d0d;color:#fff;font:inherit;font-size:16px;padding:0 14px;margin:0 0 18px;outline:none;transition:border-color .2s}
+input:focus{border-color:#00FF00}
+button.go{width:100%;height:52px;border:0;border-radius:999px;background:#00FF00;color:#000;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+button.go:active{transform:scale(.98)}
+.err{color:#ff6b61;font-size:14px;min-height:20px;margin:12px 0 0}
+.share{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);z-index:20;
+  height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.5);color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.hidden{display:none!important}

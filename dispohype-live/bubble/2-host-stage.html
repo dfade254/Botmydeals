@@ -1,0 +1,20 @@
+<!--
+  Bubble: page "live-host" (Type of content: LiveEvent)
+  Add an HTML element, full width, height 100% of a full-screen group (or fixed e.g. 760px).
+  Uncheck "Display as iframe". Paste below.
+  The bracketed text in the script is a Bubble dynamic expression: select it and replace it
+  with "Insert dynamic data" → Current page LiveEvent's unique id. Bubble unique ids only contain digits and "x",
+  so no escaping is needed. Names and avatars are NOT pasted here: they come from the
+  server-signed token (see 3-token-bridge.html).
+-->
+<div id="dhl-host-stage" style="width:100%;height:100%;min-height:560px;border-radius:0;overflow:hidden"></div>
+<script>
+  window.dhlQueue.push(function (DHL) {
+    DHL.init({
+      role: 'host',
+      container: '#dhl-host-stage',
+      room: "evt-[Current page LiveEvent's unique id]",
+      confirmEnd: true
+    });
+  });
+</script>
