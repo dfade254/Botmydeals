@@ -30,8 +30,11 @@ let saved = {};
 try { saved = SRV ? {} : JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
 let type = SRV ? SRV.type || "sales" : saved.type || "sales";
 let bot = Object.assign({}, SAMPLE, SRV ? SRV.bot || {} : saved.bot || {});
+// Inside the admin console's builder (bot.html#preview in a frame): content comes from the console.
+const PREVIEW = !SRV && window.parent !== window && location.hash === "#preview";
 let saveTimer = null;
 function persist() {
+  if (PREVIEW) return;                                  // admin preview: nothing is saved
   if (!SRV) { try { localStorage.setItem(KEY, JSON.stringify({ type, bot })); } catch {} return; }
   if (!OWNER) return;                                   // only the owner's page saves
   clearTimeout(saveTimer);

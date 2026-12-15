@@ -931,6 +931,18 @@ function frame(now) {
     updateControls();
   }
 }
+// ---------- live preview in the admin console's builder ---------------------
+if (PREVIEW) {
+  $("hostBtn").hidden = true;
+  addEventListener("message", e => {
+    const d = e.source === window.parent ? e.data : null;
+    if (!d || d.bb !== "preview" || !d.bot || typeof d.bot !== "object") return;
+    if (TYPES.includes(d.type)) type = d.type;
+    bot = Object.assign({}, SAMPLE, d.bot);
+    resetView();
+  });
+  window.parent.postMessage({ bb: "ready" }, "*");
+}
 requestAnimationFrame(frame);
 resetView();
 }
