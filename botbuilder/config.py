@@ -9,8 +9,13 @@ DATA = pathlib.Path(os.environ.get("BOTBUILDER_DATA", ROOT / "data" / "botbuilde
 PAGE_TEMPLATE = ROOT / "web_demo" / "index.template.html"
 DEFAULT_AVATAR = ROOT / "web_demo" / "avatar.json"
 
-# Claude answers the questions the script can't. Haiku 5.5 is the low-cost choice.
-MODEL = os.environ.get("BOTBUILDER_MODEL", "claude-haiku-5-5")
+# Claude answers the questions the script can't. Opus 5.5 gives the best answers;
+# the script, FAQ and recordings still handle most of the talking at no cost.
+MODEL = os.environ.get("BOTBUILDER_MODEL", "claude-opus-5-5")
+# How hard Claude thinks before answering: low, medium, high. Low keeps spoken answers quick.
+EFFORT = os.environ.get("BOTBUILDER_EFFORT", "low")
+if EFFORT not in ("low", "medium", "high", "xhigh", "max"):
+    EFFORT = "low"
 
 CARTESIA_API_KEY = os.environ.get("CARTESIA_API_KEY", "")
 CARTESIA_VOICE_ID = os.environ.get("CARTESIA_VOICE_ID", "")
@@ -28,8 +33,14 @@ GLOBAL_MONTHLY_USD = float(os.environ.get("GLOBAL_MONTHLY_USD", "200"))
 
 # Provider prices used for the caps (keep in step with your plans).
 PRICE = {
-    "in": 0.10 / 1e6, "out": 0.50 / 1e6,               # Claude Haiku 5.5, prompts under 100K tokens
-    "cache_read": 0.01 / 1e6, "cache_write": 0.125 / 1e6,
+    # Claude, per token, by model. A declined answer can be finished by a fallback model.
+    "models": {
+        "claude-opus-5-5": {"in": 4 / 1e6, "out": 20 / 1e6, "cache_read": 0.20 / 1e6, "cache_write": 5 / 1e6},
+        "claude-sonnet-5-5": {"in": 2 / 1e6, "out": 10 / 1e6, "cache_read": 0.10 / 1e6, "cache_write": 2.5 / 1e6},
+        "claude-haiku-5-5": {"in": 0.10 / 1e6, "out": 0.50 / 1e6, "cache_read": 0.01 / 1e6, "cache_write": 0.125 / 1e6},
+    },
+    # Any other model (such as a fallback): priced like the older Opus models, to stay on the safe side.
+    "other_model": {"in": 5 / 1e6, "out": 25 / 1e6, "cache_read": 0.50 / 1e6, "cache_write": 6.25 / 1e6},
     "tts_char": 49 / 1_250_000,                         # Cartesia Startup plan, ~1 credit per character
     "stt_sec": 0.0077 / 60,                             # Deepgram Nova-3 pay as you go
 }

@@ -145,3 +145,27 @@ def test_portrait_needs_consent_and_a_face():
     assert C.post(f"/api/bots/{slug}/portrait", content=b"x", headers=h).status_code == 400
     r = C.post(f"/api/bots/{slug}/portrait", content=b"not an image", headers={**h, "X-Portrait-Consent": "yes"})
     assert r.status_code == 400 and "image" in r.json()["detail"]
+
+
+def test_cost_counts_every_attempt_at_its_models_price():
+    from types import SimpleNamespace as NS
+    from botbuilder import brain
+    one = NS(input_tokens=1000, output_tokens=100, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    assert abs(brain.cost(one, "claude-opus-5-5") - (1000 * 4 + 100 * 20) / 1e6) < 1e-12
+    # a declined attempt plus the fallback model that finished it
+    both = NS(input_tokens=1000, output_tokens=100, iterations=[
+        NS(model="claude-opus-5-5", input_tokens=1000, output_tokens=10, cache_read_input_tokens=0, cache_creation_input_tokens=0),
+        NS(model="some-fallback", input_tokens=1000, output_tokens=100, cache_read_input_tokens=0, cache_creation_input_tokens=0)])
+    assert abs(brain.cost(both, "some-fallback") - ((1000 * 4 + 10 * 20) + (1000 * 5 + 100 * 25)) / 1e6) < 1e-12
+    assert brain.tokens(both) == 2110
+
+
+def test_after_fallback_echoes_only_text_before_the_hand_over():
+    from types import SimpleNamespace as NS
+    from botbuilder import brain
+    blocks = [NS(type="thinking"), NS(type="text"), NS(type="tool_use"), NS(type="fallback"), NS(type="thinking"), NS(type="tool_use")]
+    echo, finished = brain.after_fallback(blocks)
+    assert [b.type for b in echo] == ["text", "fallback", "thinking", "tool_use"]
+    assert [b.type for b in finished] == ["thinking", "tool_use"]
+    plain = [NS(type="thinking"), NS(type="tool_use")]
+    assert brain.after_fallback(plain) == (plain, plain)

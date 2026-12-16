@@ -390,7 +390,7 @@ async function claudeReply(userText, onSentence) {
     }
   };
   const res = SRV ? await serverAsk(turns, { signal: abort.signal, onText: ({ text }) => { if (!text.startsWith(whole.slice(0, spoken))) return; whole = text; emit(false); } })
-  : await sample(input, { tools: tools(), signal: abort.signal, model: "claude-haiku-5-5", modelTier: "quick", cache: false,
+  : await sample(input, { tools: tools(), signal: abort.signal, model: "claude-opus-5-5", modelTier: "complex", effort: "low", cache: false,
     onText: ({ text }) => { if (/^Thinking\.*$/.test(text) || !text.startsWith(whole.slice(0, spoken))) return; whole = text; emit(false); } });
   if (res && res.text && res.text.startsWith(whole.slice(0, spoken))) whole = res.text;
   emit(true);
@@ -414,7 +414,7 @@ function faqMatch(t) {
   return best;
 }
 
-// The server runs Claude Haiku 5.5 with the bot's own instructions (it never takes a prompt
+// The server runs Claude (Opus 5.5) with the bot's own instructions (it never takes a prompt
 // from the page) and streams back text and tool calls; tool calls change the page here.
 async function serverAsk(turns, { signal, onText }) {
   const r = await api(`/api/bots/${SRV.slug}/ask`, { method: "POST", body: { messages: turns.slice(-12) }, signal });

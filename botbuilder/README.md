@@ -7,9 +7,13 @@ It spends money only on what a script can't do, and caps that spend every month.
 |---|---|---|
 | Her face and lip-sync | The visitor's browser (WebGL) | $0 |
 | Slides, lessons, check-ins, wrap-up, FAQ answers | The script, played from recordings made once | $0 per visit (about $0.44 once per 20-minute webinar) |
-| Answers to new questions | Claude Haiku 5.5 on this server | about $0.0005 each |
+| Answers to new questions | Claude Opus 5.5 on this server | about $0.01 each |
 | Voice for those answers | Cartesia, cached by text (a repeated answer is free) | about $0.01 each |
 | Listening | Push-to-talk: the browser's free speech recognition (Chrome, Edge, Safari); elsewhere a short clip to Deepgram | $0, or about $0.001 per question |
+
+Change the model with `BOTBUILDER_MODEL` (default `claude-opus-5-5`) and how long it thinks with
+`BOTBUILDER_EFFORT` (`low` by default, for quick spoken answers; `medium` or `high` think longer).
+If Claude's safety checks decline an answer, the API finishes it on a fallback model in the same call.
 
 ## Run it
 
@@ -48,7 +52,7 @@ Open **Host tools** on your owner link:
 | `PUT /api/bots/{id}` | owner: save content (checked and trimmed server-side) and the scripted lines |
 | `POST /api/bots/{id}/record` · `/portrait` | owner: record lines · build the face from a photo |
 | `GET /api/bots/{id}/stats` · `/spend` · `/leads.csv` | owner |
-| `POST /api/bots/{id}/ask` | a question → Claude Haiku 5.5, streamed (server-sent events) |
+| `POST /api/bots/{id}/ask` | a question → Claude Opus 5.5, streamed (server-sent events) |
 | `POST /api/bots/{id}/tts` | voice for one line: only this bot's scripted lines and Claude's answers from the last 15 minutes, so it can't be used to voice anything else |
 | `POST /api/bots/{id}/stt` | a push-to-talk clip (≤ 1.5 MB) → text |
 | `POST /api/bots/{id}/event` · `/lead` | analytics and emails from visitors |

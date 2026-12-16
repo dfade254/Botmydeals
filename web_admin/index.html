@@ -166,7 +166,7 @@ dialog::backdrop{background:#0008}
       <p class="sub">Most answers come from your own script and FAQ, which costs nothing. Only new questions go to Claude.</p>
       <div class="chart" id="chart" role="img" aria-label="Daily answers for the last 30 days"></div>
       <div class="axis"><span id="axFrom"></span><span>Today</span></div>
-      <div class="key"><span style="--c:var(--blue)">From your script (free)</span><span style="--c:var(--amber)">Claude Haiku answers</span></div>
+      <div class="key"><span style="--c:var(--blue)">From your script (free)</span><span style="--c:var(--amber)">Claude Opus answers</span></div>
     </div>
     <div class="card">
       <h2>Spend this month</h2>
@@ -213,7 +213,7 @@ dialog::backdrop{background:#0008}
         <button class="btn sm pri" id="pvClose">Close preview</button>
       </div>
       <div class="frame" id="frame"><iframe id="pv" src="bot.html#preview" title="Live preview of the bot page"></iframe></div>
-      <p class="hint">In this preview she uses your browser's voice and answers from your script and FAQ. Press Talk to speak to her. On your server she uses your recorded voice and Claude Haiku. <a href="https://claude.ai/artifact/WyeBRF3Kw4ZoHdHFbCrkPk">Open the full demo</a> to hear Claude's voice and answers.</p>
+      <p class="hint">In this preview she uses your browser's voice and answers from your script and FAQ. Press Talk to speak to her. On your server she uses your recorded voice and Claude Opus. <a href="https://claude.ai/artifact/WyeBRF3Kw4ZoHdHFbCrkPk">Open the full demo</a> to hear Claude's voice and answers.</p>
     </div>
   </div>
 </section>
@@ -271,8 +271,8 @@ const num = v => Number(v).toLocaleString("en-US");
 const KEY = "botmydeals-admin-v1";
 
 // ---------- prices the server uses (botbuilder/config.py) ----------
-const PRICE = { inTok: 0.10 / 1e6, outTok: 0.50 / 1e6, ttsChar: 49 / 1.25e6, sttMin: 0.0077 };
-const AI_ANSWER = 2200 * PRICE.inTok + 260 * PRICE.outTok;          // one Haiku answer with a cached prompt
+const PRICE = { inTok: 4 / 1e6, cacheTok: 0.20 / 1e6, outTok: 20 / 1e6, ttsChar: 49 / 1.25e6, sttMin: 0.0077 };
+const AI_ANSWER = 1900 * PRICE.cacheTok + 300 * PRICE.inTok + 400 * PRICE.outTok;   // one Opus 5.5 answer: cached instructions, the question, a little thinking and a short reply
 const AI_VOICE = 260 * PRICE.ttsChar;                                // speaking that answer live
 const MIC = 10 / 60 * PRICE.sttMin;                                  // ten seconds of push-to-talk
 const PER_Q = AI_ANSWER + AI_VOICE + MIC;
@@ -393,7 +393,7 @@ function fromCloud(snap) {
   } catch { note("Saved in this browser"); }
 })();
 const toast = t => { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2200); };
-// Claude answers cost Haiku + live voice + mic; scripted answers are free once recorded, else spoken live.
+// Claude answers cost Opus + live voice + mic; scripted answers are free once recorded, else spoken live.
 const spendOf = b => b.st.ai * PER_Q + (recDone(b) ? 0 : b.st.scripted * 140 * PRICE.ttsChar);
 // Which scripted lines have a recording: editing a line makes it "changed" until recorded again.
 const recCount = b => { const L = scriptLines(b), have = new Set(b.rec || []); return L.filter(l => have.has(l)).length; };
@@ -432,7 +432,7 @@ function botRows(compact) {
 function renderOverview() {
   const t = totals(), answers = t.scripted + t.ai, free = answers ? t.scripted / answers : 0;
   $("ovTitle").textContent = `${Math.round(free * 100)}% of answers cost nothing this month`;
-  $("ovLede").textContent = `${state.bots.length} bots had ${num(t.visits)} visits and ${num(answers)} answers. ${num(t.ai)} went to Claude Haiku, for ${money(t.spend)} in total, about ${money(t.visits ? t.spend / t.visits : 0, 3)} a visit.`;
+  $("ovLede").textContent = `${state.bots.length} bots had ${num(t.visits)} visits and ${num(answers)} answers. ${num(t.ai)} went to Claude Opus, for ${money(t.spend)} in total, about ${money(t.visits ? t.spend / t.visits : 0, 3)} a visit.`;
   const k = [["Visits", num(t.visits), "var(--blue)", "+18% on last month"], ["Leads", num(t.leads), "var(--green)", `${t.visits ? (t.leads / t.visits * 100).toFixed(1) : 0}% of visits`],
     ["Answers by Claude", num(t.ai), "var(--amber)", `${Math.round((1 - free) * 100)}% of all answers`], ["Spend", money(t.spend), "var(--red)", `of ${money(state.capAll, 0)} cap`]];
   $("kpis").innerHTML = k.map(([l, v, c, e]) => `<div class="kpi" style="--c:${c}"><span>${l}</span><b>${v}</b><em>${e}</em></div>`).join("");
@@ -705,7 +705,7 @@ $("copyCsv").onclick = () => {
 // ---------- costs & limits ----------
 function renderLimits() {
   $("capBot").value = state.capBot; $("capAll").value = state.capAll;
-  const P = [["Answering new questions", "Claude Haiku 5.5", "$0.10 / $0.50 per million tokens", `About ${money(AI_ANSWER, 4)} an answer`],
+  const P = [["Answering new questions", "Claude Opus 5.5", "$4 / $20 per million tokens", `About ${money(AI_ANSWER, 4)} an answer`],
     ["Live voice for those answers", "Cartesia", "$49 per 1.25M characters", `About ${money(AI_VOICE, 4)} an answer`],
     ["Recording your script", "Cartesia", "Same, once", "Only when the script changes"],
     ["Push-to-talk mic", "Browser, else Deepgram", "Free, else $0.0077 a minute", "Only while the visitor talks"],
@@ -713,7 +713,7 @@ function renderLimits() {
     ["The talking face", "Visitor's browser", "Free", "Always"]];
   $("priceRows").innerHTML = P.map(r => `<tr>${r.map((c, i) => `<td class="${i === 2 ? "n" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("");
   $("limRows").innerHTML = [["Questions", "12 a minute, 150 a day"], ["Live voice", "40 lines a minute"], ["Mic", "12 a minute"], ["Leads", "10 an hour"], ["New bots", "5 an hour, needs your create key"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
-  $("keyRows").innerHTML = [["ANTHROPIC_API_KEY", "Claude Haiku answers. Without it, she answers from the FAQ only."], ["CARTESIA_API_KEY", "Recording and live voice. Without it, the browser's voice."], ["DEEPGRAM_API_KEY", "Mic fallback for browsers without speech recognition."], ["CREATE_KEY", "Stops strangers creating bots on your server."]]
+  $("keyRows").innerHTML = [["ANTHROPIC_API_KEY", "Claude Opus answers. Without it, she answers from the FAQ only."], ["CARTESIA_API_KEY", "Recording and live voice. Without it, the browser's voice."], ["DEEPGRAM_API_KEY", "Mic fallback for browsers without speech recognition."], ["CREATE_KEY", "Stops strangers creating bots on your server."]]
     .map(([k, d]) => `<li class="no"><div><code>${k}</code><small>${d} Set it in your host's settings or .env.</small></div></li>`).join("");
   estimate();
 }
@@ -722,7 +722,7 @@ function estimate() {
   $("eFaqV").textContent = Math.round(faq * 100) + "%";
   const ai = v * q * (1 - faq), total = ai * PER_Q;
   $("eTotal").textContent = `${money(total)} a month`;
-  $("eBreak").textContent = `${num(Math.round(ai))} Claude answers: ${money(ai * AI_ANSWER)} for Haiku, ${money(ai * AI_VOICE)} for live voice, ${money(ai * MIC)} for the mic. Slides and FAQ answers add nothing. Plus hosting, about $20 a month.`;
+  $("eBreak").textContent = `${num(Math.round(ai))} Claude answers: ${money(ai * AI_ANSWER)} for Claude, ${money(ai * AI_VOICE)} for live voice, ${money(ai * MIC)} for the mic. Slides and FAQ answers add nothing. Plus hosting, about $20 a month.`;
 }
 ["eVisits", "eQs", "eFaq"].forEach(id => $(id).oninput = estimate);
 $("capBot").onchange = e => { state.capBot = Math.max(1, +e.target.value || 25); save(); toast("Cap saved (preview)"); };

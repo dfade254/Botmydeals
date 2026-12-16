@@ -4,7 +4,7 @@
 
 The visitor page is web_demo's page with the bot built in. It plays the script and the
 recordings by itself; the server is only asked for what costs money, and caps it:
-  POST /api/bots/{slug}/ask   a question the script can't answer  → Claude Haiku 5.5 (streamed)
+  POST /api/bots/{slug}/ask   a question the script can't answer  → Claude Opus 5.5 (streamed)
   POST /api/bots/{slug}/tts   voice for one of Claude's answers    → Cartesia, cached
   POST /api/bots/{slug}/stt   a push-to-talk clip, only where the browser can't transcribe → Deepgram
 """
