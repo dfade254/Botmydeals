@@ -1272,7 +1272,7 @@ function renderChips() {
 // ---------- reset to the landing page -------------------------------------------
 function resetView() {
   stopSpeaking(); if (abort) abort.abort();
-  presenting = false; presentTok++; clearTimeout(autoTimer); busy++; started = false;
+  presenting = false; courseOn = false; presentTok++; clearTimeout(autoTimer); busy++; started = false;
   clearCaps();
   offerShown = false; offerUnlocked = false; offerPending = false; $("offer").hidden = true;
   history = []; step = -1; $("log").textContent = ""; $("logEmpty").hidden = false; lastBotTurn = null;
@@ -1363,7 +1363,8 @@ async function handle(text, opts = {}) {
     await say(q, null, my);
     if (my !== busy) return false;
     scheduleNext(my, 4500);                 // time to answer before she moves on
-  } else scheduleNext(my);
+  } else if (type === "course" && !opts.last) scheduleCourse(my, opts.slide !== undefined ? opts.slide : curSlide);
+  else scheduleNext(my);
   return true;
 }
 // Turns the page answers by itself, with no AI call.
@@ -1406,6 +1407,31 @@ function scheduleNext(my, wait = 900) {
     present();
   }, wait);
 }
+// ---------- course: moves on by itself when the learner says nothing ---------------------
+// After each lesson she checks in; if they don't answer within a few seconds she marks the
+// lesson done and teaches the next one. Talking, typing or pausing holds her.
+let courseOn = false;
+function scheduleCourse(my, k, wait = 6000) {
+  clearTimeout(autoTimer);
+  if (type !== "course" || !courseOn || !started || step >= bot.steps.length) return;
+  autoTimer = setTimeout(function go() {
+    if (my !== busy || !courseOn || !started) return;
+    if (micOn || $("text").value.trim()) { autoTimer = setTimeout(go, 1000); return; }   // they're answering
+    nextLesson(k);
+  }, wait);
+}
+async function nextLesson(k) {
+  const n = bot.steps.length, T = Object.fromEntries(tools().map(x => [x.name, x]));
+  if (T.mark_lesson_complete) T.mark_lesson_complete.execute({ lesson: k });
+  if (k + 1 >= n) {
+    step = n; courseOn = false; updateControls();
+    const ok = await handle("(Page note: that was the last lesson. Wrap up and present the offer.)", { internal: true, last: true });
+    if (ok && started) { if (!offerShown) offerPending = true; await flushOffer(busy); }
+    return;
+  }
+  ui.slide(k + 1); step = k + 1;
+  handle(`(Page note: lesson ${k + 2} of ${n}, "${slideTitle(k + 1)}", is now on screen. Teach it briefly, then check they understood.)`, { internal: true, slide: k + 1 });
+}
 let presentTok = 0;
 async function present() {
   const n = bot.steps.length, k = nextSlide, tok = ++presentTok;
@@ -1422,10 +1448,10 @@ async function present() {
   return ok;
 }
 function offlinePresent(o) {
-  if (o.last) { const T = Object.fromEntries(tools().map(x => [x.name, x])); if (T.show_checkout_link) T.show_checkout_link.execute({}); return `That's the end of the webinar. ${bot.offer} Any questions?`; }
+  if (o.last) { const T = Object.fromEntries(tools().map(x => [x.name, x])); if (T.show_checkout_link) T.show_checkout_link.execute({}); return type === "course" ? `That's everything. ${bot.offer} Any questions?` : `That's the end of the webinar. ${bot.offer} Any questions?`; }
   if (o.play) return `${slideTitle(o.slide)}. ${bot.steps[o.slide].body}`;
   const s = bot.steps[o.slide];
-  return `${slideTitle(o.slide)}. ${s.body}${type === "course" ? " Does that make sense?" : ""}`;
+  return `${slideTitle(o.slide)}. ${s.body}${type === "course" ? " Does that make sense? Ask me anything, or I'll keep going." : ""}`;
 }
 
 // ---------- offer -------------------------------------------------------------------
@@ -1496,7 +1522,7 @@ function goTo(i) {
     return present();
   }
   i = Math.max(0, Math.min(i, n - 1));
-  ui.slide(i); step = i;
+  ui.slide(i); step = i; courseOn = true;
   handle(`(Page note: the learner opened lesson ${i + 1} of ${n}, "${slideTitle(i)}", which is now on screen. Teach it briefly, then check they understood.)`, { internal: true, slide: i });
 }
 $("slidePrev").onclick = () => goTo(curSlide - 1);
@@ -1508,7 +1534,7 @@ const ICON = {
   play: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>',
 };
 let playState = "";
-function isPlaying() { return type === "webinar" ? presenting : !!(speakingNow || (current && !current.done) || thinking); }
+function isPlaying() { return type === "webinar" ? presenting : !!(speakingNow || (current && !current.done) || thinking || (type === "course" && courseOn && started && step < bot.steps.length)); }
 function updateControls() {
   const n = bot.steps.length, web = type === "webinar";
   const over = web && started && nextSlide >= n && !presenting;
@@ -1533,8 +1559,8 @@ function playPause() {
   if (type === "webinar") {
     if (presenting) { busy++; clearTimeout(autoTimer); stopSpeaking(); if (abort) abort.abort(); presenting = false; thinking = false; }
     else if (nextSlide < bot.steps.length) { presenting = true; present(); }
-  } else if (isPlaying()) { busy++; stopSpeaking(); if (abort) abort.abort(); thinking = false; }
-  else if (type === "course") handle(`(Page note: the learner pressed play on lesson ${curSlide + 1}, "${slideTitle(curSlide)}". Pick up teaching it where you left off.)`, { internal: true, slide: curSlide, play: true });
+  } else if (isPlaying() || (type === "course" && courseOn && step < bot.steps.length)) { busy++; clearTimeout(autoTimer); stopSpeaking(); if (abort) abort.abort(); thinking = false; courseOn = false; }
+  else if (type === "course" && (courseOn = true)) handle(`(Page note: the learner pressed play on lesson ${curSlide + 1}, "${slideTitle(curSlide)}". Pick up teaching it where you left off.)`, { internal: true, slide: curSlide, play: true });
   updateControls(); setStatus();
 }
 $("playBtn").onclick = playPause;
@@ -1599,7 +1625,7 @@ function begin() {
     return;
   }
   if (type === "course" && n) {
-    const k = r > 0 ? r - 1 : 0; ui.slide(k); step = k;
+    const k = r > 0 ? r - 1 : 0; ui.slide(k); step = k; courseOn = true;
     const my = ++busy;
     say(greeting(), null, my).then(() => { if (my === busy) handle(`(Page note: lesson ${k + 1} of ${n}, "${slideTitle(k)}", is now on screen. Teach it briefly, then check they understood.)`, { internal: true, slide: k }); });
     return;
@@ -1609,7 +1635,7 @@ function begin() {
 
 function clearCaps() { capText = ""; $("capText").textContent = ""; $("caps").hidden = true; }
 function endSession() {
-  busy++; presentTok++; clearTimeout(autoTimer); presenting = false; thinking = false; clearCaps();
+  busy++; presentTok++; clearTimeout(autoTimer); presenting = false; courseOn = false; thinking = false; clearCaps();
   stopSpeaking(); if (abort) abort.abort();
   if (micStop) micStop();
   started = false; ended = true;
