@@ -127,6 +127,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .frame.phone iframe{width:390px;max-width:100%}
 .pvToggle{display:none}
 #pvClose{display:none}
+#pvMic[aria-pressed=true]{background:var(--red);border-color:var(--red)}
 body.full{overflow:hidden}
 body.full .preview{display:block!important;position:fixed;inset:0;z-index:30;background:var(--bg);padding:10px 12px 12px;margin:0}
 body.full .frame{height:calc(100vh - 66px);min-height:0}
@@ -207,11 +208,12 @@ dialog::backdrop{background:#0008}
       <div class="pvbar">
         <b>Live preview</b>
         <div class="seg" role="group" aria-label="Preview size"><button id="pvDesk" aria-pressed="true">Desktop</button><button id="pvPhone" aria-pressed="false">Phone</button></div>
+        <button class="btn sm pri" id="pvMic" hidden aria-pressed="false">🎤 Talk</button>
         <button class="btn sm" id="pvReload">Restart</button>
         <button class="btn sm pri" id="pvClose">Close preview</button>
       </div>
       <div class="frame" id="frame"><iframe id="pv" src="bot.html#preview" title="Live preview of the bot page"></iframe></div>
-      <p class="hint">In this preview the host uses your browser's voice and scripted answers. On your server she uses your recorded voice and Claude Haiku. <a href="https://claude.ai/artifact/WyeBRF3Kw4ZoHdHFbCrkPk">Open the full demo</a> to hear Claude's voice and answers.</p>
+      <p class="hint">In this preview she uses your browser's voice and answers from your script and FAQ. Press Talk to speak to her. On your server she uses your recorded voice and Claude Haiku. <a href="https://claude.ai/artifact/WyeBRF3Kw4ZoHdHFbCrkPk">Open the full demo</a> to hear Claude's voice and answers.</p>
     </div>
   </div>
 </section>
@@ -641,7 +643,40 @@ function sendPreview(now) {
   clearTimeout(pvTimer);
   pvTimer = setTimeout(() => { if (pvReady) $("pv").contentWindow.postMessage({ bb: "preview", type: cur().type, bot: cleanBot(cur()) }, "*"); }, now ? 0 : 450);
 }
-addEventListener("message", e => { if (e.source === $("pv").contentWindow && e.data?.bb === "ready") { pvReady = true; sendPreview(true); } });
+addEventListener("message", e => {
+  if (e.source !== $("pv").contentWindow) return;
+  if (e.data?.bb === "ready") { pvReady = true; sendPreview(true); if (dict) $("pv").contentWindow.postMessage({ bb: "micOK" }, "*"); }
+  if (e.data?.bb === "notStarted") { if (dict) dict.stop().catch(() => {}); heard = ""; toast("Press play in the preview first, then Talk"); }
+});
+
+// ---------- the preview's mic ----------
+// Browsers let only this page start the mic, from a click here, so Talk listens here and passes
+// the words into the preview, which answers them as if the visitor had spoken.
+let dict = null, heard = "", micState = "idle", micQuiet = null;
+const toPv = m => { if (pvReady) $("pv").contentWindow.postMessage(m, "*"); };
+(async () => {
+  if (!window.claude?.use) return;
+  const d = await claude.use("dictation").catch(() => null); if (!d) return;
+  dict = d; $("pvMic").hidden = false; toPv({ bb: "micOK" });
+  const armPause = () => { clearTimeout(micQuiet); if (heard) micQuiet = setTimeout(() => d.stop().catch(() => {}), 1300); };
+  d.onPartial(({ text }) => { toPv({ bb: "heard", text: (heard + " " + text).trim() }); armPause(); });
+  d.onFinal(({ text }) => { heard = (heard + " " + text).trim(); toPv({ bb: "heard", text: heard }); armPause(); });
+  d.onState(({ state, reason }) => {
+    micState = state; const on = state === "starting" || state === "listening";
+    $("pvMic").setAttribute("aria-pressed", String(on));
+    $("pvMic").textContent = state === "listening" ? "● Listening… tap to send" : state === "starting" ? "Starting mic…" : "🎤 Talk";
+    if (state !== "idle") return;
+    clearTimeout(micQuiet); toPv({ bb: "say", text: heard }); heard = "";
+    if (reason === "not_granted") { $("pvMic").hidden = true; toast("Mic is off for this page. You can type to her instead."); }
+  });
+})();
+// Straight from the click: nothing awaited before start().
+$("pvMic").onclick = () => {
+  if (!dict) return;
+  if (micState !== "idle") { dict.stop().catch(() => {}); return; }
+  heard = ""; toPv({ bb: "listen" });
+  dict.start().catch(e => { if (e?.code === "not_granted") { $("pvMic").hidden = true; toast("Mic is off for this page. You can type to her instead."); } });
+};
 $("pvReload").onclick = () => { pvReady = false; $("pv").src = "bot.html#preview"; };
 const size = phone => { $("frame").classList.toggle("phone", phone); $("pvPhone").setAttribute("aria-pressed", phone); $("pvDesk").setAttribute("aria-pressed", !phone); };
 $("pvPhone").onclick = () => size(true); $("pvDesk").onclick = () => size(false);

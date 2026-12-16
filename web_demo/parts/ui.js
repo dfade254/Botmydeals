@@ -740,7 +740,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     setStatus();
   });
   CAP.use("dictation").then(d => {
-    if (!d) return;
+    if (!d || PREVIEW) return;                      // in the console's preview the console's Talk button listens
     const mic = $("mic"); mic.hidden = false;
     $("talkHint").hidden = false;
     let heard = "", state = "idle", quiet = null;
@@ -934,12 +934,34 @@ function frame(now) {
 // ---------- live preview in the admin console's builder ---------------------
 if (PREVIEW) {
   $("hostBtn").hidden = true;
+  let consoleMic = false;
+  const consoleMicHint = () => { if (!consoleMic) return; $("talkHint").textContent = "Press Talk above this preview, then speak. It sends when you pause."; $("talkHint").hidden = false; };
   addEventListener("message", e => {
     const d = e.source === window.parent ? e.data : null;
     if (!d || d.bb !== "preview" || !d.bot || typeof d.bot !== "object") return;
     if (TYPES.includes(d.type)) type = d.type;
     bot = Object.assign({}, SAMPLE, d.bot);
-    resetView();
+    resetView(); consoleMicHint();
+  });
+  // The mic: only the console may start it (browsers allow it only from a click on that page),
+  // so the console's Talk button listens and sends the words here, as the visitor's own mic would.
+  addEventListener("message", e => {
+    const d = e.source === window.parent ? e.data : null;
+    if (!d || typeof d.bb !== "string") return;
+    const face = $("face");
+    if (d.bb === "micOK") { consoleMic = true; consoleMicHint(); }
+    if (d.bb === "listen") {
+      if (!started) { window.parent.postMessage({ bb: "notStarted" }, "*"); return; }
+      stopSpeaking(); busy++; if (abort) abort.abort(); thinking = false;
+      micOn = true; face.classList.add("listening");
+    }
+    if (d.bb === "heard" && typeof d.text === "string") $("text").value = d.text.slice(0, 2000);
+    if (d.bb === "say") {
+      micOn = false; face.classList.remove("listening"); $("text").value = "";
+      const said = typeof d.text === "string" ? d.text.trim().slice(0, 2000) : "";
+      if (!started) return;
+      if (said) handle(said); else if (presenting) present();     // opened the mic but said nothing: carry on
+    }
   });
   window.parent.postMessage({ bb: "ready" }, "*");
 }
