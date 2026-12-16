@@ -12,16 +12,18 @@ flowchart LR
     WF["Backend workflow get_live_token<br/>(Current User decides host/viewer)"]
     U[("User.live_token")]
   end
-  subgraph Server["Your server: AWS EC2 or VPS (docker compose)"]
+  A["AWS Lambda, always on<br/>/api/token · /sdk/dispohype-live.js"]
+  subgraph Server["EC2 video server: on only during shows"]
     C["Caddy :443 (HTTPS)"]
-    A["app :8787<br/>/api/token · /sdk/dispohype-live.js"]
     L["LiveKit :7880<br/>UDP 50000-60000 · TCP 7881 · TURN 3478"]
+    I["idle-shutdown timer<br/>(power off after 10 min with nobody live)"]
   end
 
   P -- "page load: Schedule API workflow" --> WF
-  WF -- "API Connector, Bearer secret" --> C --> A
+  WF -- "API Connector, Bearer secret" --> A
+  A -. "host token: StartInstances" .-> Server
   A -- "signed token (10 min to join)" --> WF --> U --> BR --> P
-  P -- "wss /rtc (signalling)" --> C --> L
+  P -- "waits until the server answers, then wss /rtc" --> C --> L
   P <-- "WebRTC media (UDP)" --> L
   BTN --> P
   P -- "events" --> J2B
@@ -34,31 +36,34 @@ flowchart LR
 * **Short-lived tokens.** A token lets you *join* for 10 minutes. LiveKit refreshes it inside the open connection, so long shows continue.
 * **Viewers can only watch.** Their tokens have `canPublish: false` and `canPublishData: false`. Nobody can rename themselves (`canUpdateOwnMetadata: false`). The "live ended" signal is only trusted from the host role.
 * **Nothing private in HTML.** The page contains the event id and the user's own token, nothing else. Names come from the signed token, so a username like `"</script>` cannot inject code.
-* **Only 443 (plus WebRTC media ports) is public.** LiveKit's API port 7880 and the app's 8787 are firewalled and reached only through Caddy (`/rtc` → LiveKit, everything else → app).
+* **Only 80/443 (plus WebRTC media ports) is public on the video server.** LiveKit's API port 7880 is reached only through Caddy. No SSH port: use Session Manager.
+* **Only hosts switch the server on.** The Lambda's role may only start and describe that one instance. Viewer tokens never start it, so a viewer bot can't run up your bill. The server stops itself; Lambda cannot stop it.
 
 ## Project structure
 
 ```
 dispohype-live/
-├── deploy/                     run on your server
-│   ├── install.sh              Docker + firewall + secrets + start (Ubuntu)
-│   ├── docker-compose.yml      caddy + app + livekit
-│   ├── Caddyfile               HTTPS and routing
-│   ├── livekit.yaml            media ports, TURN
-│   └── .env.example            settings (install.sh fills the secrets)
+├── deploy/
+│   ├── deploy-aws.sh           run in AWS CloudShell: creates everything
+│   ├── server-setup.sh         first boot of the video server (Docker, idle timer)
+│   ├── idle-shutdown.py        powers the server off when nobody is live
+│   ├── docker-compose.yml      caddy + livekit
+│   ├── Caddyfile               HTTPS
+│   └── livekit.yaml            media ports, TURN
 ├── bubble/                     paste into Bubble
-│   ├── 1-page-header.html      loads the player script
+│   ├── 1-page-header.html      loads the player script, names the video server
 │   ├── 2-video-player.html     viewer video (bare)
 │   ├── 3-host-camera.html      host camera (bare, driven by your buttons)
 │   └── 4-token-bridge.html     hands the token to the player
-├── public/                     served by the app
+├── public/                     served by Lambda
 │   ├── sdk/dispohype-live.js   the player
 │   └── host.html, watch.html   two-device test pages (passcode)
 ├── server/
-│   ├── server.js               Node HTTP server
-│   ├── src/index.js            /api/token, /api/demo-token, validation
+│   ├── lambda.mjs              Lambda entry: files, API, start EC2
+│   ├── server.js               the same API as a plain Node server (local / VPS)
+│   ├── src/index.js            /api/token, /api/demo-token, /api/status, validation
 │   ├── src/livekit-token.js    token signer (no dependencies)
-│   ├── Dockerfile
+│   ├── scripts/build-lambda.mjs
 │   └── test/                   unit tests + browser end-to-end tests
 └── docs/
 ```

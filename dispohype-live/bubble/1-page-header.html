@@ -1,7 +1,12 @@
 <!--
   Bubble: Settings → SEO / metatags → "Script/meta tags in header" (app-wide, loads once).
-  Replace live.dispohype.com with your server's domain. That's the only setting:
-  the video connection (/rtc) is found on the same server automatically.
+  deploy-aws.sh prints both values for you:
+    - the script URL is your always-on Lambda address (…lambda-url.<region>.on.aws)
+    - livekitUrl is your video server's domain (the one you pointed at the Elastic IP)
+  The video server is switched off between shows; the player waits for it automatically.
 -->
-<script src="https://live.dispohype.com/sdk/dispohype-live.js"></script>
-<script>window.dhlQueue = window.dhlQueue || [];</script>
+<script src="https://YOUR-LAMBDA-URL.lambda-url.us-east-1.on.aws/sdk/dispohype-live.js"></script>
+<script>
+  window.dhlQueue = window.dhlQueue || [];
+  window.dhlQueue.push(function (DHL) { DHL.configure({ livekitUrl: "wss://live.dispohype.com" }); });
+</script>

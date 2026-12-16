@@ -1,14 +1,10 @@
-# HTTPS for your domain (certificate is obtained and renewed automatically).
+# HTTPS for the video server (certificate obtained/renewed automatically, kept on disk
+# across stop/start). Everything goes to LiveKit; "/" answers OK, which the player uses
+# to know the server has finished starting.
 {$DOMAIN} {
-	encode gzip
-	# LiveKit signalling (WebSocket) → LiveKit
-	@livekit path /rtc /rtc/*
-	reverse_proxy @livekit 127.0.0.1:7880
-	# Tokens for Bubble, player script, test pages → app
-	reverse_proxy 127.0.0.1:8787
+	reverse_proxy 127.0.0.1:7880
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options nosniff
 		-Server
 	}
 }

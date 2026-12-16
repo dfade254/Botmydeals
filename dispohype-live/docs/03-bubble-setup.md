@@ -2,7 +2,7 @@
 
 Your layout, chat, buttons and colors stay as they are. You add **HTML elements** where the video goes, and **one backend workflow** that gets a token. Do the server setup in `04` first and confirm `https://YOUR-DOMAIN/api/health` works.
 
-From your server you need: the domain (e.g. `live.dispohype.com`) and `BUBBLE_SHARED_SECRET` (on the server: `sudo cat dispohype-live/deploy/.env`).
+From `./deploy-aws.sh secrets` (in AWS CloudShell) you need: the **Lambda URL**, your video domain (e.g. `live.dispohype.com`) and the **Bubble secret**.
 
 ## Step 1: Plugins
 
@@ -23,7 +23,7 @@ Add API **`DispoHype Live`**
 * Authentication: **Private key in header**. Key name `Authorization`, key value `Bearer YOUR_BUBBLE_SHARED_SECRET`
 * Shared header: `Content-Type` = `application/json`
 
-Add call **`Create token`**: Use as **Action**, **POST** `https://YOUR-DOMAIN/api/token`, body type JSON:
+Add call **`Create token`**: Use as **Action**, **POST** `https://YOUR-LAMBDA-URL/api/token`, body type JSON:
 ```json
 { "room": "<room>", "user_id": "<user_id>", "name": <name>, "avatar_url": <avatar_url>, "role": "<role>" }
 ```
@@ -48,7 +48,9 @@ Running this in a *backend* workflow is what makes it secure. The browser cannot
 
 ## Step 5: Page header (once)
 
-Settings → SEO / metatags → **Script/meta tags in header**: paste `bubble/1-page-header.html` and replace `live.dispohype.com` with your domain.
+Settings → SEO / metatags → **Script/meta tags in header**: paste `bubble/1-page-header.html`. Replace the script address with your Lambda URL and `live.dispohype.com` with your video domain (the script prints both lines ready to copy).
+
+The video server is off between shows. A host token switches it on; the player shows `server_starting` (also a `dhl_server_starting` event, and status `server_starting`) and connects by itself in 1–2 minutes, then fires `server_ready`. Show your own "Getting ready…" text on those events if you like.
 
 ## Step 6: Viewer page
 

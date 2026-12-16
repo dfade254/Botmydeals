@@ -17,3 +17,5 @@ dispohype-live/public/vendor/
 .wrangler/
 dispohype-live/deploy/.env
 dispohype-live/server/.env
+dispohype-live/server/dist/
+dispohype-live/server/public/

@@ -1,11 +1,13 @@
 // Simulates Bubble: header script, HTML elements whose scripts run on render,
 // token arriving later from a "backend workflow", re-renders, and Toolbox bubble_fn_ hooks.
-// Needs a running stack: BASE=https://your-domain (or local docker compose) and BUBBLE_SHARED_SECRET.
+// Needs a running stack: BASE=https://<lambda-url or local server>, LIVEKIT_WS=wss://<video domain> (default: BASE), BUBBLE_SHARED_SECRET.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const BASE = process.env.BASE || 'http://127.0.0.1:8787', sleep = ms => new Promise(r => setTimeout(r, ms));
 const B = require('path').join(__dirname, '../../../bubble/');
-const header = fs.readFileSync(B + '1-page-header.html', 'utf8').split('https://live.dispohype.com').join(BASE);
+const header = fs.readFileSync(B + '1-page-header.html', 'utf8')
+  .split('https://YOUR-LAMBDA-URL.lambda-url.us-east-1.on.aws').join(BASE)
+  .split('wss://live.dispohype.com').join(process.env.LIVEKIT_WS || BASE.replace(/^http/, 'ws'));
 const stage = (role, id) => fs.readFileSync(B + (role === 'host' ? '3-host-camera.html' : '2-video-player.html'), 'utf8').replace("[Current page LiveEvent's unique id]", id);
 const bridge = (tok) => fs.readFileSync(B + '4-token-bridge.html', 'utf8').replace("[Current User's live_token]", tok);
 async function bubbleToken(role, uid, name) {   // what the Bubble backend workflow does

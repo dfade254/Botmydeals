@@ -6,6 +6,11 @@
 //                          Bubble decides who the user is and which role they get.
 //   POST /api/demo-token   Two-device test without Bubble. Only enabled while
 //                          DEMO_PASSCODE is set. Remove it in production.
+//   GET  /api/status       Video server state (stopped / pending / running …), if
+//                          the platform provides env.SERVER_STATUS (AWS Lambda does).
+//
+// Host tokens also call env.WAKE() when the platform provides it (AWS Lambda
+// starts the stopped EC2 video server). Viewer tokens never start the server.
 //   everything else        static files from /public (SDK, demo pages, vendor libs)
 //
 // Environment (.env): LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
@@ -83,7 +88,13 @@ function requireConfig(env) {
   }
 }
 
+async function wake(env, role) {
+  if (role === 'viewer' || typeof env.WAKE !== 'function') return undefined;
+  try { return await env.WAKE(); } catch (e) { console.error('wake failed', e); return 'unknown'; }
+}
+
 async function issue(env, { room, identity, name, role, avatar, ttlSeconds }) {
+  const server = await wake(env, role);
   const { token, expiresAt } = await createAccessToken({
     apiKey: env.LIVEKIT_API_KEY,
     apiSecret: env.LIVEKIT_API_SECRET,
@@ -91,7 +102,9 @@ async function issue(env, { room, identity, name, role, avatar, ttlSeconds }) {
     metadata: { avatar },
     ttlSeconds,
   });
-  return { url: env.LIVEKIT_URL, token, room, identity, role, expires_at: expiresAt };
+  const out = { url: env.LIVEKIT_URL, token, room, identity, role, expires_at: expiresAt };
+  if (server) out.server = server;
+  return out;
 }
 
 // Bubble backend workflow → here. Bubble has already checked the user
@@ -140,6 +153,9 @@ export default {
     }
     try {
       if (url.pathname === '/api/health') return json({ ok: true, livekit: !!env.LIVEKIT_URL });
+      if (url.pathname === '/api/status' && typeof env.SERVER_STATUS === 'function') {
+        return json({ server: await env.SERVER_STATUS() }, 200, { 'Access-Control-Allow-Origin': '*' });
+      }
       if (url.pathname === '/api/token' && req.method === 'POST') return await bubbleToken(req, env);
       if (url.pathname === '/api/demo-token' && req.method === 'POST') return await demoToken(req, env);
       if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'not found');

@@ -12,7 +12,7 @@
   'use strict';
   if (window.DispoHypeLive && window.DispoHypeLive.__dhl) return; // loaded twice: keep the first copy
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var BASE = SCRIPT_SRC ? SCRIPT_SRC.replace(/\/sdk\/[^/]*$/, '') : '';
   // Self-hosted default: LiveKit signalling (/rtc) is on the same server as this script.
@@ -191,7 +191,9 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
     connection_error: function (d) { return d.message; },
     credentials_needed: function (d) { return d.room; },
     status_changed: function (d) { return d.status; },
-    audio_blocked_changed: function (d) { return d.blocked ? 'yes' : 'no'; }
+    audio_blocked_changed: function (d) { return d.blocked ? 'yes' : 'no'; },
+    server_starting: function (d) { return d.room; },
+    server_ready: function (d) { return d.room; }
   };
   function toBubble(name, data) {
     var fn = window['bubble_fn_dhl_' + name];
@@ -296,7 +298,10 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
       self.lk = LK;
       return self._getCredentials();
     }).then(function (creds) {
+      return self._waitForServer(creds).then(function () { return creds; });
+    }).then(function (creds) {
       if (self.destroyed) return;
+      self._setStatus('connecting');
       var LK = self.lk;
       var room = new LK.Room({
         adaptiveStream: self.role === 'viewer', // viewers only download the quality their screen needs
@@ -325,6 +330,52 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
       if (!self.destroyed) self._scheduleRejoin(err);
     }).then(function () { self._joining = null; });
     return this._joining;
+  };
+
+  // The video server only runs while someone is live (it is started by the host's token
+  // request and stops itself when idle). Wait until it answers before connecting.
+  Session.prototype._waitForServer = function (creds) {
+    var self = this;
+    if (config.waitForServer === false) return Promise.resolve();
+    var base = String(creds.url).replace(/^ws/, 'http').replace(/\/+$/, '');
+    var started = Date.now(), lastWake = Date.now(), announced = false;
+    var maxMs = this.role === 'host' ? 6 * 60000 : 60 * 60000;
+    function ping() {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var t = setTimeout(function () { if (ctl) ctl.abort(); }, 4000);
+      // no-cors: we only need to know that the server answers at all.
+      return fetch(base + '/', { mode: 'no-cors', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function () { clearTimeout(t); return true; }, function () { clearTimeout(t); return false; });
+    }
+    return new Promise(function (resolve, reject) {
+      (function loop() {
+        if (self.destroyed) return reject(new Error('destroyed'));
+        ping().then(function (up) {
+          if (up) {
+            if (announced) self._emit('server_ready', { room: self.room, waitedMs: Date.now() - started });
+            return resolve();
+          }
+          if (!announced) {
+            announced = true;
+            self._setStatus('server_starting');
+            self._showCenter(self.role === 'host' ? 'server-starting' : 'waiting');
+            self._emit('server_starting', { room: self.room });
+          }
+          if (Date.now() - started > maxMs) return reject(new Error('video server did not start'));
+          if (self.role === 'host' && Date.now() - lastWake > 90000) { lastWake = Date.now(); self._rewake(); }
+          self._serverT = setTimeout(loop, 3000);
+        });
+      })();
+    });
+  };
+  // Still not up after 90 s (e.g. it was shutting down when asked): ask the token
+  // service again, which starts the server again.
+  Session.prototype._rewake = function () {
+    if (typeof this.opts.tokenProvider === 'function') {
+      Promise.resolve(this.opts.tokenProvider({ room: this.room, role: this.role })).catch(function () {});
+    } else {
+      this._emit('credentials_needed', { room: this.room, role: this.role });
+    }
   };
 
   Session.prototype._scheduleRejoin = function (err) {
@@ -471,6 +522,9 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
       }
       self._syncHostButtons();
       self._emit('preview_started', { room: self.room });
+      // Connect now (without publishing): starts the server wait early, and keeps the
+      // server from switching itself off while the host gets ready.
+      if (self.role === 'host') self.joinRoom();
     }).catch(function (err) {
       var m = err && err.name === 'NotAllowedError'
         ? 'Camera or microphone permission was blocked. Allow it in your browser settings, then try again.'
@@ -652,6 +706,7 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
     var self = this;
     this._leaving = true;
     clearTimeout(this._rejoinT);
+    clearTimeout(this._serverT);
     clearInterval(this._countT);
     var room = this.lkRoom;
     this._unwire();
@@ -823,6 +878,7 @@ padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14
 
   var COPY = {
     connecting: ['', 'Connecting…', true],
+    'server-starting': ['Starting the studio', 'Getting your video server ready. This takes about a minute.', true],
     waiting: ['Starting soon', 'The host isn’t live yet. Stay here — the stream will appear automatically.', false],
     'host-lost': ['Host reconnecting', 'The host’s connection dropped. Hang tight.', true],
     paused: ['Camera paused', 'The host turned their camera off for a moment.', false],

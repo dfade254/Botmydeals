@@ -2,9 +2,12 @@
   "name": "dispohype-live-server",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "vendor": "node scripts/vendor.js",
+    "build:lambda": "node scripts/build-lambda.mjs",
     "start": "node server.js",
     "dev": "npm run vendor && node --env-file=.env server.js",
     "test": "node --test test/*.test.js"
