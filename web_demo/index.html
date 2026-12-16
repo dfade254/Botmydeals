@@ -1167,9 +1167,9 @@ function renderLessons() {
 }
 
 const ui = {
-  checkout() {
+  checkout(now = false) {
     if (!hasCheckout()) return;
-    if (type !== "sales" && started && (thinking || talking())) { offerPending = true; return; }
+    if (!now && type !== "sales" && started && (thinking || talking())) { offerPending = true; return; }
     offerPending = false;
     unlockOffer(); showOffer();
     log("tool", "Offer on screen");
@@ -1188,7 +1188,7 @@ const ui = {
   done(i) {
     if (doneSet.has(i)) return;
     doneSet.add(i); saveDone(); renderLessons();
-    if (bot.steps.every((_, j) => doneSet.has(j))) { track("complete"); ui.checkout(); }
+    if (bot.steps.every((_, j) => doneSet.has(j))) { track("complete"); if (started) offerPending = true; else ui.checkout(); }   // shown as she presents the offer
   },
 };
 
@@ -1367,12 +1367,16 @@ async function handle(text, opts = {}) {
   else scheduleNext(my);
   return true;
 }
+// Asking what the product costs ("how much is it?"), not how to price something.
+const PRICE_Q = /\bhow much (is|does|do|will|for|would)\b|\bwhat('?s| is| does| would)\b.{0,25}\b(price|cost)\b|\b(price|cost) of (it|this|that|the \w+)\b|\bis it (expensive|pricey)\b|\bany (extra |hidden )?fees\b/;
 // Turns the page answers by itself, with no AI call.
 function scriptedReply(t) {
   const f = faqMatch(t); if (f) return f.a;
   const l = t.toLowerCase().trim(), words = l.split(/\s+/).length, q = /\?/.test(t);
   if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(t)) return offlineReply(t);
   if (words <= 8 && !q && /\b(buy|purchase|checkout|check out|sign me up|sign up|enrol|enroll|pay)\b/.test(l)) return offlineReply(t);
+  // "How much is it?" gets the owner's own offer text: free, and the offer pops up as she says the price.
+  if (bot.offer && words <= 12 && PRICE_Q.test(l) && !/\b(time|hours?|long|weeks?|minutes?)\b/.test(l)) return bot.offer;
   if (type === "course" && words <= 6 && !q && /^(ok(ay)?|yes|yeah|yep|sure|got it|that makes sense|makes sense|next|continue|ready|understood|i understand|go on)\b/.test(l)) return offlineReply(t);
   return null;
 }
@@ -1472,6 +1476,21 @@ function waitQuiet(ms = 700) {
       setTimeout(tick, 120);
     })();
   });
+}
+// Is this line about the offer or its price? Then the offer pops up as she starts saying it.
+function mentionsOffer(t) {
+  const k = recKey(t).toLowerCase();
+  if (sentences(bot.offer).some(s => recKey(s).toLowerCase() === k)) return true;
+  const num = price().replace(/[^\d.]/g, "").replace(/\.$/, "");
+  if (num && new RegExp(`\\$\\s?${num.replace(".", "\\.")}\\b|\\b${num.replace(".", "\\.")}\\s*(dollars|bucks|usd)\\b`, "i").test(t)) return true;
+  return /\b(costs?|price[ds]?|pricing|investment)\b/i.test(t) && /\$\s?\d|\b\d[\d,.]*\s*(dollars|usd)\b/i.test(t);
+}
+let offerLine = null;
+function offerOnCue() {           // called every frame: once per line, as it starts playing
+  if (!current || current.done || current === offerLine) return;
+  offerLine = current;
+  if (!started || offerShown || !hasCheckout()) return;
+  if ((type === "sales" || offerPending || offerUnlocked) && mentionsOffer(current.text)) ui.checkout(true);
 }
 async function flushOffer(my) {
   if (!offerPending) return;
@@ -1925,6 +1944,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const talking = current && !current.done;
   if (talking) thinking = false;
+  offerOnCue();
   let target = REST;
   if (talking) { const u = lineU(current, now); target = u <= current.vis.units + 1 ? shapeAt(current, u) : REST; }
   const t = now / 1000;
