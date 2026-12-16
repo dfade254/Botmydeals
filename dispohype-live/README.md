@@ -2,6 +2,8 @@
 
 A live video player (viewer) and camera (host) that plugs into your **existing Bubble design**. It runs in **your own AWS account**: open-source LiveKit for real-time video (< 0.5 s) on an EC2 server that is **on only during shows**, plus an always-on Lambda function that gives Bubble its tokens and switches the server on when a host arrives. About $5 a month with no shows, plus show hours and bandwidth. No hosted video service, no Bubble video plugin. Your chat and layout stay as they are.
 
+**Start here: [GO-LIVE.md](GO-LIVE.md)**, the full checklist: AWS setup, phone test, and the step-by-step Bubble runbook.
+
 | Doc | Contents |
 |---|---|
 | [01 Decision & cost](docs/01-technology-decision.md) | Why self-hosted LiveKit, monthly cost with the server on only during shows, scaling, content-policy note |
