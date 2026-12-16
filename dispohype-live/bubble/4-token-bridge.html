@@ -1,0 +1,13 @@
+<!--
+  TOKEN BRIDGE. Bubble: a small HTML element (1×1 px, visible) on every live page.
+  Uncheck "Display as iframe".
+  Replace the bracketed text with: Insert dynamic data → Current User's live_token
+  Bubble re-renders this element when the token changes; repeats, expired tokens and
+  tokens for other rooms are ignored.
+-->
+<script>
+  window.dhlQueue.push(function (DHL) {
+    var t = "[Current User's live_token]";
+    if (t && t.split('.').length === 3) DHL.provideCredentials({ token: t });
+  });
+</script>

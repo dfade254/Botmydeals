@@ -1,105 +1,122 @@
-# 4. Deploy, test, troubleshoot
+# 4. Deploy on your own server, test, troubleshoot
 
-## Step 1: LiveKit Cloud project (5 min)
+## Option A: AWS EC2 (about 20 minutes)
 
-1. Sign up at https://cloud.livekit.io and create a project (the free Build plan is enough for testing).
-2. **Settings → Keys → Create key.** Copy the **WebSocket URL** (`wss://…livekit.cloud`), the **API key** and the **API secret**. The secret is shown once.
+1. **EC2 → Launch instance**
+   * Ubuntu Server 24.04 LTS (x86_64), type **c7i.xlarge** (4 vCPU, 8 GB) to start.
+   * 30 GB gp3 disk. Create or choose an SSH key pair.
+2. **Security group** inbound rules:
 
-## Step 2: Deploy the Worker (10 min)
+   | Port | Protocol | Source | Purpose |
+   |---|---|---|---|
+   | 22 | TCP | your IP | SSH |
+   | 80, 443 | TCP | 0.0.0.0/0 | HTTPS (+ certificate challenge) |
+   | 7881 | TCP | 0.0.0.0/0 | WebRTC over TCP (fallback) |
+   | 3478 | UDP | 0.0.0.0/0 | TURN relay |
+   | 50000–60000 | UDP | 0.0.0.0/0 | WebRTC media |
+   | 30000–40000 | UDP | 0.0.0.0/0 | TURN relay ports |
 
-Requirements: Node 20+, a free Cloudflare account.
+3. **Elastic IP** → allocate and associate it with the instance, so the IP never changes.
+4. **DNS**: in your domain's DNS (Route 53 or wherever dispohype.com lives), add an **A record** `live.dispohype.com` → the Elastic IP. Wait until `ping live.dispohype.com` shows that IP.
+5. SSH in and run:
+   ```bash
+   sudo apt-get update && sudo apt-get install -y git
+   git clone https://github.com/dfade254/Botmydeals.git && cd Botmydeals/dispohype-live/deploy
+   ./install.sh live.dispohype.com
+   ```
+   If the repository is private, clone with a GitHub token, or copy just the `dispohype-live` folder from your computer: `scp -r dispohype-live ubuntu@<ip>:~/`.
+   `install.sh` installs Docker and the firewall, generates all secrets into `deploy/.env`, and starts Caddy, the app and LiveKit. The HTTPS certificate is issued automatically on first start.
+6. Check `https://live.dispohype.com/api/health` → `{"ok":true,"livekit":true}`.
+7. `sudo cat .env` shows `BUBBLE_SHARED_SECRET` (for Bubble) and `DEMO_PASSCODE` (for the test pages).
 
-```bash
-cd dispohype-live/worker
-npm install
-npx wrangler login                     # opens a browser once
-```
+## Option B: any VPS (Hetzner, DigitalOcean, OVH, Vultr, Linode…)
 
-Edit `wrangler.toml`:
-* `LIVEKIT_URL`: your LiveKit WebSocket URL
-* `ALLOWED_ORIGINS`: your Bubble domains (only matters for the demo endpoint)
+Same as above. Create an Ubuntu 24.04 server (4 dedicated vCPU / 8 GB to start) with a public IPv4 address, add the DNS A record, then run steps 5–7. `install.sh` configures the server's firewall. If the provider also has a cloud firewall, open the same ports there.
 
-Set the secrets. Each command prompts for the value, so the secrets never enter a file or your shell history:
+## Two-device test (do this before touching Bubble)
 
-```bash
-npx wrangler secret put LIVEKIT_API_KEY
-npx wrangler secret put LIVEKIT_API_SECRET
-npx wrangler secret put BUBBLE_SHARED_SECRET   # generate: openssl rand -base64 32
-npx wrangler secret put DEMO_PASSCODE          # any phrase; testing only
-npm run deploy
-```
+1. **Phone A:** `https://live.dispohype.com/host.html` → room `test-1`, enter the passcode → **Continue → Enable camera → Go live** → **Copy viewer link**.
+2. **Phone B:** open the link → **Watch**.
+3. Pass when:
+   * video and audio play within about 2 s, and a hand wave appears with well under 1 s delay;
+   * the viewer count is 1 on both phones;
+   * flip camera, mute and camera-off on A are reflected on B;
+   * airplane mode on A for 5 s then off: both show "Reconnecting…" and resume without a reload;
+   * ■ on A shows "Live ended" on B.
 
-`npm run deploy` copies the pinned `livekit-client` into `public/vendor/` and publishes the Worker. Your SDK and player library are then served from your own domain, with no third-party CDN at runtime. The deploy prints the URL, for example `https://dispohype-live.youraccount.workers.dev`. Check it at `…/api/health` → `{"ok":true,"livekit":true}`.
+   Test iPhone Safari and Android Chrome, on Wi-Fi **and on cellular data**.
 
-Optional: Workers → your worker → Settings → Domains & Routes → add `live.dispohype.com`.
+These test pages use the full built-in UI. In Bubble you use the bare player (doc 03). After testing, turn the test pages off: set `DEMO_PASSCODE=` (empty) in `.env`, then run `sudo docker compose up -d`.
 
-### Environment variables
+## Operations
 
-| Name | Where | Secret | Purpose |
-|---|---|---|---|
-| `LIVEKIT_URL` | wrangler.toml `[vars]` | no | Returned with tokens |
-| `ALLOWED_ORIGINS` | wrangler.toml `[vars]` | no | CORS for `/api/demo-token` |
-| `LIVEKIT_API_KEY` | `wrangler secret` | yes | Signs tokens (issuer) |
-| `LIVEKIT_API_SECRET` | `wrangler secret` | **yes** | Signs tokens |
-| `BUBBLE_SHARED_SECRET` | `wrangler secret` + Bubble API Connector header | **yes** | Only Bubble's server may request tokens |
-| `DEMO_PASSCODE` | `wrangler secret` | yes | Enables `/api/demo-token`. **Delete for production**: `npx wrangler secret delete DEMO_PASSCODE` |
+| Task | Command (in `dispohype-live/deploy`) |
+|---|---|
+| Status | `sudo docker compose ps` |
+| Logs | `sudo docker compose logs -f --tail=100 livekit` (or `app`, `caddy`) |
+| Update after `git pull` | `sudo docker compose up -d --build` |
+| Restart | `sudo docker compose restart` |
+| Change a secret | edit `.env`, then `sudo docker compose up -d` (and update Bubble's API Connector if it was `BUBBLE_SHARED_SECRET`) |
 
-For local development, put the same names in `worker/.dev.vars` (git-ignored) and run `npm run dev`.
+Updates restart the containers, so do them when nobody is live. Back up `.env` somewhere safe (a password manager).
 
-## Step 3: Two-device test (Phase 1 acceptance), no Bubble needed
+## Settings (`deploy/.env`)
 
-1. **Phone A** (host): open `https://YOUR-WORKER/host.html`, choose a room (e.g. `test-1`), enter the passcode, tap **Continue → Enable camera → Go live**.
-2. Tap **Copy viewer link** and send it to **phone B**, or open `https://YOUR-WORKER/watch.html?room=test-1` there and enter the passcode.
-3. Pass criteria:
-   * Video and audio play on B within ~2 s. Wave your hand: delay should be well under a second.
-   * The viewer count shows 1 on both devices.
-   * Flip the camera, mute the mic, toggle the camera on A: B follows.
-   * Put A in airplane mode for 5 s and turn it back on. Both show "Reconnecting…", then resume without reloading.
-   * Tap ■ on A: B shows "Live ended".
-   * Test on **iPhone Safari** and **Android Chrome**, Wi-Fi and cellular. Cellular-to-cellular is the real-world test, because carriers' NAT is where weak setups fail. LiveKit Cloud includes TURN, so this should pass.
-
-After this passes, follow `03-bubble-setup.md`.
-
-## Browser rules you need to know
-
-| Topic | What happens | How it's handled |
+| Name | Secret | Purpose |
 |---|---|---|
-| **HTTPS** | Camera/mic only work on `https://` (or localhost) | Bubble and Workers are HTTPS. HTML elements must have **"Display as iframe" unchecked** |
-| **Camera permission** | Browsers ask only after a tap, and iOS remembers "Don't allow" | The host taps **Enable camera** first. A blocked permission shows a clear message. On iPhone: Settings → Safari → Camera/Microphone → Allow |
-| **Autoplay** | Video can autoplay muted. Sound needs a tap | Video always autoplays muted and `playsinline`. If the browser blocks sound, a **"Tap for sound"** button appears. On the demo page, the "Watch" tap already unlocks sound |
-| **iOS Safari** | No element fullscreen. Safari pauses the camera when the host switches apps | Fullscreen falls back to filling the viewport. When the host returns, the camera track restarts automatically. Hosts should keep the page in front, and the screen is kept awake with the Wake Lock API |
-| **Network changes** | Wi-Fi ↔ cellular, tunnels, short outages | LiveKit's ICE restart handles short drops. If the connection is fully lost, the SDK rejoins with backoff (1 s → 15 s, 8 tries), gets a fresh token if needed, and the host re-publishes automatically. It reacts immediately when the `online` event fires |
-| **Two tabs, same user** | Same identity twice | The older tab shows "Opened elsewhere" |
+| `DOMAIN` | no | Your live domain. HTTPS certificate and URLs |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | **yes** | Invented by install.sh. Sign tokens. Never leave the server |
+| `BUBBLE_SHARED_SECRET` | **yes** | Only Bubble's server can request tokens |
+| `DEMO_PASSCODE` | yes | Enables the test pages. Empty = off (production) |
+| `ALLOWED_ORIGINS` | no | Optional CORS for the demo endpoint |
 
-## What was tested here, and what was not
+## Browser rules
 
-Tested in this repository (cloud container, headless Chromium with a fake camera, **local open-source LiveKit server 1.14.0**, Worker via `wrangler dev`):
+| Topic | What to know |
+|---|---|
+| HTTPS | Camera and autoplay need HTTPS. Bubble and your server are HTTPS. HTML elements must **not** be "Display as iframe" |
+| Camera permission | Asked on the host's first tap (startPreview). If denied, iPhone users re-enable it in Settings → Safari → Camera/Microphone |
+| Autoplay | Video always starts muted. Sound needs one tap ("Tap for sound", or your own button via `audio_blocked_changed`) |
+| iPhone Safari | Video plays inline. Full screen uses your Bubble layout. If the host switches apps, iOS pauses the camera; it restarts automatically when they come back. The screen is kept awake while live |
+| Network drops | Short drops are repaired automatically. If the connection is fully lost, the player rejoins with backoff (1–15 s), asking Bubble for a new token if needed, and the host re-publishes automatically |
 
-* `npm test`: 8 unit tests: token signature/claims, role grants, shared-secret auth, demo passcode, input validation, CORS, sanitisers.
-* `test/e2e/two-device.e2e.cjs`: host on a 390×844 phone viewport goes live. One phone viewer and one desktop viewer receive **1280×720 video**. Viewer counts are correct on both sides. Mic/camera-flip work. A simulated Bubble re-render keeps the stream. Ending shows "Live ended" to viewers.
-* `test/e2e/bubble-lifecycle.e2e.cjs`: uses the **exact Bubble snippets** in `bubble/`. The viewer waits for a token (`credentials_needed`). The token arrives via the bridge from `/api/token` with the Bubble secret. Duplicate bridge renders are ignored. A host name with quotes renders safely. `bubble_fn_dhl_*` hooks fire. Removing the element auto-destroys the session.
+## What was tested, and what wasn't
 
-**Not tested** (needs your accounts or real devices):
-* LiveKit **Cloud** and `wrangler deploy` (need your credentials). The protocol is the same as the local server that was tested.
-* Real iPhone/Android hardware, camera flip on a real device, cellular networks, TURN relay.
-* Your Bubble app itself: API Connector initialisation, backend workflow, privacy rules.
+Tested in this repository (cloud container, headless Chromium with a fake camera):
+* **The real production stack:** `docker compose up` with this `docker-compose.yml`, `Caddyfile` (HTTPS with a local certificate), the app image and the `livekit/livekit-server:v1.14.0` image.
+  * The only sandbox changes were LiveKit pinned to 127.0.0.1 (no public IP there) and a proxy certificate added for `npm ci`.
+  * Health, the player script, `/rtc` routing and Bubble-style tokens all work through Caddy.
+* **`bubble-lifecycle.e2e.cjs` over HTTPS with the exact Bubble snippets:**
+  * Token arrives late through the bridge; the bare player shows only the video.
+  * Host is started by "Run javascript"-style calls; viewer receives 1280×720.
+  * Bubble re-render keeps the stream; events reach `bubble_fn_dhl_*`; viewer count is correct after the host leaves; removing the element cleans up.
+* **`two-device.e2e.cjs` over HTTPS with the demo pages:** host plus two viewers, counts, camera flip, mic, end.
+* **Unit tests** (`npm test`, also in GitHub CI): 8 tests covering token signature and grants, Bubble secret, input validation, demo passcode, CORS.
 
-To run the E2E tests yourself: start `livekit-server --dev --node-ip 127.0.0.1` ([releases](https://github.com/livekit/livekit/releases)), run `npm run dev` with a `.dev.vars` pointing to `ws://127.0.0.1:7880` (`devkey` / `secret`), then `node test/e2e/two-device.e2e.cjs` (needs `playwright`).
+Not tested (needs your server, domain and phones):
+* Let's Encrypt on your real domain, and AWS/VPS public-IP discovery.
+* Real iPhone and Android hardware, cellular networks and the TURN relay.
+* Your Bubble app: API Connector, workflows, privacy rules.
+* Load beyond three browsers. Load-test before large shows.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| API Connector "Initialize call" → 401 | Header value wrong | Value must be `Bearer <secret>` with one space. Re-run `wrangler secret put BUBBLE_SHARED_SECRET` if unsure |
-| Initialize → 400 "room must be…" | Room has spaces or symbols | Use `evt-` + unique id |
-| Initialize → 500 "server not configured" | A secret is missing | Set it with `wrangler secret put …` |
-| Stage stays on "Connecting…" | No token reached the SDK | Check that the bridge element is visible and not an iframe, that `Current User's live_token` is filled (Data tab), and that the `live_token` privacy rule allows "Me" |
-| `credentials_needed` loops | Backend workflow did not run | Logs → Server logs → `get_live_token`. Common causes: the "Only when" condition is false, or the event's status is Ended |
-| Console: `could not establish pc connection` | UDP blocked (corporate Wi-Fi) or a bad LiveKit URL | LiveKit Cloud falls back to TURN/TLS automatically. Check that `livekitUrl` in the header is `wss://…` |
-| Host sees "Camera blocked" | Permission denied earlier | Reset the site's permission (lock icon → Permissions), then reload |
-| Viewer has video but no sound | Autoplay policy | Tap "Tap for sound". On iPhone, also check the silent switch |
-| Viewer sees "Opened elsewhere" | Same Bubble user on two devices | Expected. Use two different users |
-| Video black only inside Bubble | HTML element is "Display as iframe" | Uncheck it |
-| Nothing renders, console says `DispoHypeLive is not defined` | Header script URL wrong | Open `https://YOUR-WORKER/sdk/dispohype-live.js` in a browser. It must load |
+| Symptom | Cause / fix |
+|---|---|
+| `install.sh` done, but the HTTPS page doesn't load | DNS A record not pointing at the server yet, or port 80/443 closed in the AWS security group. Run `sudo docker compose logs caddy` |
+| API Connector Initialize → 401 | Header must be `Bearer <secret>` (one space). Compare with `.env` |
+| Player stuck on connecting, console says `could not establish pc connection` | UDP 50000–60000 or TCP 7881 blocked: check the security group or cloud firewall. Run `sudo docker compose logs livekit` and look for the external IP it found |
+| Works on Wi-Fi, not on cellular | TURN ports 3478/udp and 30000–40000/udp must be open |
+| `credentials_needed` keeps firing | Backend workflow didn't run (Bubble → Logs → Server logs), or `live_token` is hidden by the privacy rule from the user themselves |
+| Black video only inside Bubble | The HTML element is "Display as iframe": uncheck it |
+| No sound | Browser autoplay rule: tap "Tap for sound". On iPhone, also check the silent switch |
+| Host sees "Opened elsewhere" | Same Bubble user live in two tabs or devices |
 
-Debugging: in the console, run `DispoHypeLive.configure({debug:true})` before `init`, or add `?debug` to the demo pages. `DispoHypeLive.getState()` shows role, room, status and viewer count.
+Debug in the browser console with `DispoHypeLive.configure({debug:true})`, then reload. `DispoHypeLive.getState()` shows the current state.
+
+### Running the tests yourself
+```bash
+cd dispohype-live/server && npm install && npm test
+# end-to-end against your server (needs Playwright installed):
+BASE=https://live.dispohype.com BUBBLE_SHARED_SECRET=... node test/e2e/bubble-lifecycle.e2e.cjs
+```

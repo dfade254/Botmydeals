@@ -15,3 +15,5 @@ web_demo/narration/
 node_modules/
 dispohype-live/public/vendor/
 .wrangler/
+dispohype-live/deploy/.env
+dispohype-live/server/.env

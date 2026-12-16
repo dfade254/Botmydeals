@@ -1,16 +1,17 @@
-// DispoHype Live — token Worker (Phase 1).
+// DispoHype Live — HTTP API (runs inside server.js on your own server).
 //
 // Routes
 //   GET  /api/health       liveness check (no secrets)
-//   POST /api/token        Bubble backend → Worker. Bearer BUBBLE_SHARED_SECRET.
+//   POST /api/token        Bubble backend → here. Bearer BUBBLE_SHARED_SECRET.
 //                          Bubble decides who the user is and which role they get.
 //   POST /api/demo-token   Two-device test without Bubble. Only enabled while
-//                          DEMO_PASSCODE is set. Delete that secret in production.
+//                          DEMO_PASSCODE is set. Remove it in production.
 //   everything else        static files from /public (SDK, demo pages, vendor libs)
 //
-// Secrets (wrangler secret put …): LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
-//   BUBBLE_SHARED_SECRET, DEMO_PASSCODE (optional)
-// Vars (wrangler.toml): LIVEKIT_URL, ALLOWED_ORIGINS
+// Environment (.env): LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET,
+//   BUBBLE_SHARED_SECRET, DEMO_PASSCODE (optional), ALLOWED_ORIGINS (optional)
+// Written against the standard Request/Response API, so it also runs on
+// Deno, Bun or Cloudflare Workers if you ever want that.
 
 import { createAccessToken } from './livekit-token.js';
 

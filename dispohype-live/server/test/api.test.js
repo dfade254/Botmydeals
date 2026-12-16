@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import worker, { cleanName, cleanUrl } from '../src/index.js';
+import api, { cleanName, cleanUrl } from '../src/index.js';
 
 const env = {
   LIVEKIT_URL: 'wss://example.livekit.cloud',
@@ -12,7 +12,7 @@ const env = {
   ALLOWED_ORIGINS: 'https://dispohype.com',
 };
 
-const post = (path, body, headers = {}) => worker.fetch(new Request('https://w.test' + path, {
+const post = (path, body, headers = {}) => api.fetch(new Request('https://w.test' + path, {
   method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
 }), env);
 
@@ -55,6 +55,7 @@ test('Bubble token: viewer cannot publish', async () => {
   const { payload } = verify((await r.json()).token, env.LIVEKIT_API_SECRET);
   assert.equal(payload.video.canPublish, false);
   assert.equal(payload.video.canSubscribe, true);
+  assert.equal(payload.video.canPublishData, false);
 });
 
 test('Bubble token: validates room, user id and role', async () => {
@@ -74,16 +75,16 @@ test('Demo token: needs the passcode and only allows host/viewer', async () => {
 });
 
 test('Demo token: disabled when DEMO_PASSCODE is unset', async () => {
-  const r = await worker.fetch(new Request('https://w.test/api/demo-token', {
+  const r = await api.fetch(new Request('https://w.test/api/demo-token', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"room":"r","passcode":""}' }),
   { ...env, DEMO_PASSCODE: '' });
   assert.equal(r.status, 404);
 });
 
 test('CORS only for allowed origins', async () => {
-  const ok = await worker.fetch(new Request('https://w.test/api/demo-token', { method: 'OPTIONS', headers: { Origin: 'https://dispohype.com' } }), env);
+  const ok = await api.fetch(new Request('https://w.test/api/demo-token', { method: 'OPTIONS', headers: { Origin: 'https://dispohype.com' } }), env);
   assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://dispohype.com');
-  const bad = await worker.fetch(new Request('https://w.test/api/demo-token', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env);
+  const bad = await api.fetch(new Request('https://w.test/api/demo-token', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } }), env);
   assert.equal(bad.headers.get('Access-Control-Allow-Origin'), null);
 });
 

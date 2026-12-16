@@ -1,0 +1,45 @@
+# DispoHype Live: everything on one server you control.
+#   caddy   : HTTPS (automatic Let's Encrypt) on 443 → /rtc to LiveKit, everything else to app
+#   livekit : open-source LiveKit media server (video), UDP media + TURN
+#   app     : tokens for Bubble + the player script (dispohype-live.js)
+# Host networking is used because WebRTC needs a large UDP port range (Docker port
+# mapping of 10,000 ports is slow). Ports 7880 and 8787 bind to the host but are
+# blocked by the firewall (install.sh / AWS security group); only 443 is public.
+services:
+  livekit:
+    image: livekit/livekit-server:v1.14.0
+    network_mode: host
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  app:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    network_mode: host
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LIVEKIT_URL: "wss://${DOMAIN}"
+      HOST: 127.0.0.1
+      PORT: "8787"
+      TRUST_PROXY: "1"
+
+  caddy:
+    image: caddy:2
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      DOMAIN: "${DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

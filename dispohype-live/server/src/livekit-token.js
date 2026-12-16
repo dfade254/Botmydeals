@@ -1,5 +1,5 @@
 // Mints LiveKit access tokens (HS256 JWTs) with Web Crypto only.
-// No npm dependency, so it runs unchanged on Cloudflare Workers, Node 18+ and Deno.
+// No npm dependency (Node 18+ built-in Web Crypto).
 // Token format: https://docs.livekit.io/home/get-started/authentication/
 
 const enc = new TextEncoder();
@@ -21,18 +21,16 @@ async function hmacSha256(secret, data) {
 /**
  * Permissions for each DispoHype role. The browser never chooses these:
  * the role comes from Bubble's backend (or the demo passcode check).
- *  - host:    publishes camera + mic, sends data (chat/pins later).
- *  - cohost:  same as host (Phase 5 invites a co-host).
- *  - viewer:  subscribe only (+ data, used for chat/reactions in Phase 2).
- *             Phase 1 keeps viewers visible because LiveKit's room.numParticipants
- *             does not count hidden participants (verified against livekit-server 1.14).
- *             Phase 2 moves the viewer count to the room's Durable Object and then sets
- *             hidden: true, so 10,000 viewers do not each receive every join/leave.
+ *  - host:    publishes camera + mic; sends the 'broadcast ended' signal to viewers.
+ *  - cohost:  same as host (for a future co-host feature).
+ *  - viewer:  watch only (no publishing, no data messages; your chat runs elsewhere).
+ *             Viewers stay visible so the participant list gives an exact viewer
+ *             count (LiveKit's numParticipants does not count hidden participants).
  */
 export const ROLE_GRANTS = {
   host:   { canPublish: true,  canSubscribe: true, canPublishData: true, hidden: false },
   cohost: { canPublish: true,  canSubscribe: true, canPublishData: true, hidden: false },
-  viewer: { canPublish: false, canSubscribe: true, canPublishData: true, hidden: false },
+  viewer: { canPublish: false, canSubscribe: true, canPublishData: false, hidden: false },
 };
 
 /**

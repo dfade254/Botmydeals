@@ -1,9 +1,9 @@
 /*!
- * DispoHypeLive SDK — Phase 1 (broadcast + watch)
+ * DispoHypeLive SDK — live video player (viewer) and camera (host)
  * One script tag. Renders the host or viewer UI into any element and talks to LiveKit.
  *
- *   <script src="https://YOUR-WORKER/sdk/dispohype-live.js"></script>
- *   DispoHypeLive.init({ role: 'host', container: '#dhl-stage', room: 'evt-123', ... })
+ *   <script src="https://live.dispohype.com/sdk/dispohype-live.js"></script>
+ *   DispoHypeLive.init({ role: 'viewer', ui: false, container: '#player', room: 'evt-123' })
  *
  * Safe under Bubble: loading the script twice, re-rendering the HTML element,
  * and single-page navigation are all handled (see "Bubble lifecycle" below).
@@ -12,10 +12,11 @@
   'use strict';
   if (window.DispoHypeLive && window.DispoHypeLive.__dhl) return; // loaded twice: keep the first copy
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
   var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
   var BASE = SCRIPT_SRC ? SCRIPT_SRC.replace(/\/sdk\/[^/]*$/, '') : '';
-  var config = { livekitClientUrl: BASE + '/vendor/livekit-client.umd.js', debug: false };
+  // Self-hosted default: LiveKit signalling (/rtc) is on the same server as this script.
+  var config = { livekitClientUrl: BASE + '/vendor/livekit-client.umd.js', livekitUrl: BASE.replace(/^http/, 'ws'), debug: false };
   var CONTROL_TOPIC = 'dhl.control';
 
   function log() { if (config.debug) console.log.apply(console, ['[DispoHypeLive]'].concat([].slice.call(arguments))); }
@@ -162,6 +163,11 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
 .dhl-timer{font-variant-numeric:tabular-nums}\
 .dhl-hidden{display:none!important}\
 .dhl.dhl-pseudo-fs{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:2147483000}\
+.dhl.dhl-bare{min-height:0}\
+.dhl-bare .dhl-top,.dhl-bare .dhl-bottom,.dhl-bare .dhl-center,.dhl-bare .dhl-toast,.dhl-bare .dhl-shade-top,.dhl-bare .dhl-shade-bot{display:none!important}\
+.dhl-bare .dhl-video{object-fit:var(--dhl-fit,cover)}\
+.dhl-bare-unmute{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;appearance:none;border:0;border-radius:999px;\
+padding:10px 16px;background:rgba(0,0,0,.6);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}\
 @media (prefers-reduced-motion:reduce){.dhl *{animation:none!important;transition:none!important}}\
 ';
   function injectCss() {
@@ -184,7 +190,8 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
     connection_quality_changed: function (d) { return d.quality; },
     connection_error: function (d) { return d.message; },
     credentials_needed: function (d) { return d.room; },
-    status_changed: function (d) { return d.status; }
+    status_changed: function (d) { return d.status; },
+    audio_blocked_changed: function (d) { return d.blocked ? 'yes' : 'no'; }
   };
   function toBubble(name, data) {
     var fn = window['bubble_fn_dhl_' + name];
@@ -431,9 +438,9 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
 
   Session.prototype._refreshCount = function () {
     var r = this.lkRoom; if (!r) return;
-    // remoteParticipants is instant; numParticipants is the server's periodic total
-    // (it also covers participants this client cannot see). Use whichever is larger.
-    var n = Math.max(r.numParticipants || 0, r.remoteParticipants.size + 1);
+    // Viewers are visible participants (see server/src/livekit-token.js), so the local
+    // participant list is exact and instant. (numParticipants lags by several seconds.)
+    var n = r.remoteParticipants.size + 1;
     var hosts = 0;
     if (this.role === 'host') hosts = 1;
     r.remoteParticipants.forEach(function (p) { if (isHost(p)) hosts++; });
@@ -618,7 +625,8 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
   Session.prototype._syncAudioGate = function () {
     var r = this.lkRoom;
     var blocked = !!(r && !r.canPlaybackAudio);
-    this.ui.unmute.classList.toggle('dhl-hidden', !blocked);
+    this.ui.unmute.classList.toggle('dhl-hidden', !blocked || this.opts.unmuteButton === false);
+    if (blocked !== this._audioBlocked) { this._audioBlocked = blocked; this._emit('audio_blocked_changed', { blocked: blocked }); }
   };
   Session.prototype.enableAudio = function () {
     var self = this;
@@ -712,7 +720,9 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
   // =====================================================================
   Session.prototype._buildUi = function () {
     var self = this, o = this.opts;
-    var root = this.root = el('div', 'dhl dhl-' + this.role);
+    // ui:false = bare player: only the video. Your page draws the rest and listens to events.
+    var root = this.root = el('div', 'dhl dhl-' + this.role + (o.ui === false ? ' dhl-bare' : ''));
+    if (o.fit) root.style.setProperty('--dhl-fit', o.fit);
     root.setAttribute('data-status', 'idle');
     var video = el('video', 'dhl-video');
     video.autoplay = true; video.muted = true; video.playsInline = true;
@@ -778,6 +788,7 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
       bottom.appendChild(unmute);
       bottom.appendChild(full);
       bottom.style.justifyContent = 'space-between';
+      if (o.ui === false) { unmute.className = 'dhl-bare-unmute dhl-hidden'; unmute.textContent = 'Tap for sound'; root.appendChild(unmute); }
       Object.assign(this.ui, { full: full, unmute: unmute });
       this._showCenter('connecting');
     }
@@ -901,7 +912,7 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
     _global: {},
     current: null,
 
-    /** { livekitUrl: 'wss://…livekit.cloud', livekitClientUrl?, debug? } */
+    /** Optional: { livekitUrl (defaults to this script's server), livekitClientUrl, debug } */
     configure: function (c) { Object.assign(config, c || {}); return this; },
 
     /**
@@ -924,6 +935,7 @@ font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}\
       if (!container) throw new Error('DispoHypeLive.init: container not found: ' + o.container);
       var key = (o.role === 'host' ? 'host' : 'viewer') + ':' + (o.room || '');
       var existing = sessions.filter(function (s) { return !s.destroyed && s.key === key; })[0];
+      if (!o.room && !existing) throw new Error('DispoHypeLive.init: room is required');
       if (existing) {
         if (existing.root.parentNode !== container) existing.attachTo(container);
         if (o.credentials) existing.provideCredentials(o.credentials);

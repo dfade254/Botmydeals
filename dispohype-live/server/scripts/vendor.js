@@ -1,5 +1,5 @@
 // Copies the pinned livekit-client browser build into public/vendor so the SDK
-// is served from your own Worker (no third-party CDN at runtime).
+// is served from your own server (no third-party CDN at runtime).
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

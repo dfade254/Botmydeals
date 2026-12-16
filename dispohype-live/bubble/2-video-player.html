@@ -1,0 +1,15 @@
+<!--
+  VIEWER VIDEO. Bubble: HTML element sized however your design wants. Uncheck "Display as iframe".
+  Shows only the video (no buttons, no overlays). Your Bubble design draws everything else
+  and reacts to events (see docs/03). If the browser blocks sound, a small "Tap for sound"
+  button appears, because browsers require a tap for that.
+  Replace the bracketed text with: Insert dynamic data → Current page LiveEvent's unique id
+  fit: "cover" fills the box (crops edges), "contain" shows the whole frame.
+-->
+<div id="dhl-player" style="width:100%;height:100%;background:#000"></div>
+<script>
+  window.dhlQueue.push(function (DHL) {
+    DHL.init({ role: "viewer", ui: false, fit: "cover",
+               container: "#dhl-player", room: "evt-[Current page LiveEvent's unique id]" });
+  });
+</script>

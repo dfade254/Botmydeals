@@ -1,17 +1,15 @@
 {
-  "name": "dispohype-live-worker",
+  "name": "dispohype-live-server",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
     "vendor": "node scripts/vendor.js",
-    "dev": "npm run vendor && wrangler dev",
-    "deploy": "npm run vendor && wrangler deploy",
+    "start": "node server.js",
+    "dev": "npm run vendor && node --env-file=.env server.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "livekit-client": "2.26.3"
-  },
-  "devDependencies": {
-    "wrangler": "^4.173.1"
   }
 }

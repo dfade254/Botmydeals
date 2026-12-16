@@ -1,15 +1,15 @@
 // Simulates Bubble: header script, HTML elements whose scripts run on render,
 // token arriving later from a "backend workflow", re-renders, and Toolbox bubble_fn_ hooks.
-// Needs: local livekit-server --dev --node-ip 127.0.0.1, and `npm run dev` (Worker with .dev.vars).
+// Needs a running stack: BASE=https://your-domain (or local docker compose) and BUBBLE_SHARED_SECRET.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const BASE = process.env.BASE || 'http://127.0.0.1:8787', sleep = ms => new Promise(r => setTimeout(r, ms));
 const B = require('path').join(__dirname, '../../../bubble/');
-const header = fs.readFileSync(B + '1-page-header.html', 'utf8').split('https://YOUR-WORKER').join(BASE).split('wss://YOUR-PROJECT.livekit.cloud').join('ws://127.0.0.1:7880');
-const stage = (role, id) => fs.readFileSync(B + `2-${role}-stage.html`, 'utf8').replace("[Current page LiveEvent's unique id]", id);
-const bridge = (tok) => fs.readFileSync(B + '3-token-bridge.html', 'utf8').replace("[Current User's live_token]", tok);
+const header = fs.readFileSync(B + '1-page-header.html', 'utf8').split('https://live.dispohype.com').join(BASE);
+const stage = (role, id) => fs.readFileSync(B + (role === 'host' ? '3-host-camera.html' : '2-video-player.html'), 'utf8').replace("[Current page LiveEvent's unique id]", id);
+const bridge = (tok) => fs.readFileSync(B + '4-token-bridge.html', 'utf8').replace("[Current User's live_token]", tok);
 async function bubbleToken(role, uid, name) {   // what the Bubble backend workflow does
-  const r = await fetch(BASE + '/api/token', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-bubble-secret' },
+  const r = await fetch(BASE + '/api/token', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (process.env.BUBBLE_SHARED_SECRET || 'local-bubble-secret') },
     body: JSON.stringify({ room: 'evt-1700000000000x42', user_id: uid, name, role, avatar_url: '' }) });
   return (await r.json()).token;
 }
@@ -21,14 +21,14 @@ const render = async (page, slot, html) => page.evaluate(([slot, html]) => {
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required'] });
   const mk = async (tag) => {
-    const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera','microphone'] })).newPage();
+    const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera','microphone'], ignoreHTTPSErrors: true })).newPage();
     p.on('pageerror', e => console.log(`[${tag}] PAGEERROR`, e.message)); p.on('console', m => { if (/error|warn|Dispo/i.test(m.text())) console.log(`[${tag}]`, m.text().replace(/access_token=[^m.text().slice(0, 220)' ]+/,'access_token=X').replace(/join_request=[^m.text().slice(0, 220)' ]+/,'join_request=X').slice(0, 400)); });
     await p.goto(BASE + '/index.html');
     await p.evaluate(async (header) => {
       document.head.innerHTML = ''; document.body.innerHTML = '<div id="slot-stage" style="height:844px"></div><div id="slot-bridge"></div>';
       document.body.style.cssText = 'margin:0;background:#111';
       window.got = []; window.dhlQueue = []; dhlQueue.push(D => D.configure({ debug: true }));
-      ['room_connected','broadcast_started','broadcast_ended','viewer_count_changed','credentials_needed','status_changed'].forEach(n => window['bubble_fn_dhl_' + n] = v => got.push(n + '=' + v));
+      ['room_connected','broadcast_started','broadcast_ended','viewer_count_changed','credentials_needed','status_changed','audio_blocked_changed'].forEach(n => window['bubble_fn_dhl_' + n] = v => got.push(n + '=' + v));
       const tmp = document.createElement('div'); tmp.innerHTML = header;
       for (const o of tmp.querySelectorAll('script')) {
         const s = document.createElement('script');
@@ -48,13 +48,14 @@ const render = async (page, slot, html) => page.evaluate(([slot, html]) => {
   await render(host, 'slot-bridge', bridge(await bubbleToken('host', '1700000000000x1', 'Dana "The Plug"')));
   await render(host, 'slot-bridge', bridge(await bubbleToken('host', '1700000000000x1', 'Dana "The Plug"'))); // rerender w/ new token: ignored
   await sleep(500);
-  console.log('host name shown:', await host.textContent('.dhl-name'));
+  // Bubble buttons → Toolbox "Run javascript"
+  await host.evaluate(() => DispoHypeLive.startPreview());
   await host.evaluate(() => DispoHypeLive.startBroadcast());
   await sleep(4000);
   // Bubble re-renders the stage element (e.g. a parent group's data source changed)
   await render(viewer, 'slot-stage', stage('viewer', '1700000000000x42'));
   await sleep(1500);
-  console.log('viewer after stage re-render:', JSON.stringify(await viewer.evaluate(() => ({ w: document.querySelector('.dhl-video').videoWidth, roots: document.querySelectorAll('.dhl').length, s: DispoHypeLive.getState(), name: document.querySelector('.dhl-name').textContent }))));
+  console.log('viewer after stage re-render:', JSON.stringify(await viewer.evaluate(() => ({ w: document.querySelector('.dhl-video').videoWidth, roots: document.querySelectorAll('.dhl').length, s: DispoHypeLive.getState(), chromeVisible: [...document.querySelectorAll('.dhl-top,.dhl-bottom,.dhl-center')].some(e => e.offsetParent !== null) }))));
   await viewer.screenshot({ path: require('path').join(require('os').tmpdir(), 'dhl-bubble-viewer.png') });
   await host.evaluate(() => DispoHypeLive.endBroadcast());
   await sleep(2000);

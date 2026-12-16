@@ -1,11 +1,11 @@
-// Needs: local livekit-server --dev --node-ip 127.0.0.1, and `npm run dev` (Worker with .dev.vars).
+// Needs a running stack: BASE=https://your-domain (or local docker compose) with DEMO_PASSCODE=letmein.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8787';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const mk = async (label, mobile) => {
-    const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['camera','microphone'] } : { viewport: { width: 1280, height: 800 }, permissions: ['camera','microphone'] });
+    const ctx = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['camera','microphone'], ignoreHTTPSErrors: true } : { viewport: { width: 1280, height: 800 }, permissions: ['camera','microphone'], ignoreHTTPSErrors: true });
     const p = await ctx.newPage();
     p.on('console', m => { const t = m.text(); if (/DispoHypeLive|error/i.test(t)) console.log(`[${label}] ${t.slice(0, 200)}`); });
     p.on('pageerror', e => console.log(`[${label}] PAGEERROR ${e.message}`));

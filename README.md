@@ -10,7 +10,7 @@ model can replace the renderer without touching anything else.
 
 ## DispoHype Live
 
-Live broadcasting for the DispoHype Bubble app (LiveKit + a Cloudflare Worker, no Bubble streaming plugin) is in
+Self-hosted live video player for the DispoHype Bubble app (open-source LiveKit on your own server, no Bubble streaming plugin) is in
 [`dispohype-live/`](dispohype-live/README.md).
 
 ## Bot Builder

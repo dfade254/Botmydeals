@@ -1,0 +1,19 @@
+<!--
+  HOST CAMERA. Bubble: HTML element on the host page. Uncheck "Display as iframe".
+  Shows only the camera preview. Your own Bubble buttons control it with
+  Toolbox → "Run javascript" actions:
+      DispoHypeLive.startPreview();     // "Turn on camera" (do this first; needs a tap)
+      DispoHypeLive.startBroadcast();   // "Go live"
+      DispoHypeLive.endBroadcast();     // "End live"
+      DispoHypeLive.toggleMic();        // mic on/off
+      DispoHypeLive.toggleCamera();     // camera on/off
+      DispoHypeLive.switchCamera();     // front/rear
+  Replace the bracketed text with: Insert dynamic data → Current page LiveEvent's unique id
+-->
+<div id="dhl-host" style="width:100%;height:100%;background:#000"></div>
+<script>
+  window.dhlQueue.push(function (DHL) {
+    DHL.init({ role: "host", ui: false, fit: "cover",
+               container: "#dhl-host", room: "evt-[Current page LiveEvent's unique id]" });
+  });
+</script>

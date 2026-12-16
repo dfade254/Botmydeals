@@ -1,14 +1,7 @@
 <!--
-  Bubble: Settings → SEO / metatags → "Script/meta tags in header"
-  (app-wide, so it loads once and survives Bubble's single-page navigation).
-  Edit the two addresses below:
-    YOUR-WORKER   → your Cloudflare Worker, e.g. dispohype-live.youraccount.workers.dev
-    YOUR-PROJECT  → your LiveKit Cloud project URL (public, not a secret)
+  Bubble: Settings → SEO / metatags → "Script/meta tags in header" (app-wide, loads once).
+  Replace live.dispohype.com with your server's domain. That's the only setting:
+  the video connection (/rtc) is found on the same server automatically.
 -->
-<script src="https://YOUR-WORKER/sdk/dispohype-live.js"></script>
-<script>
-  window.dhlQueue = window.dhlQueue || [];
-  window.dhlQueue.push(function (DHL) {
-    DHL.configure({ livekitUrl: "wss://YOUR-PROJECT.livekit.cloud" });
-  });
-</script>
+<script src="https://live.dispohype.com/sdk/dispohype-live.js"></script>
+<script>window.dhlQueue = window.dhlQueue || [];</script>
