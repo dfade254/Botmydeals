@@ -329,9 +329,16 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 // data/users/<you>/, which only you can read. lastWritten holds what this browser last saved
 // or saw for each bot, so our own saves coming back are not mistaken for changes.
 const SAMPLE_IDS = new Set(SAMPLE_BOTS.map(b => b.id));
-let db = null, me = null, lastWritten = {}, gone = new Set(), cloudTimer = null, firstSnap = true;
+let db = null, me = null, lastWritten = {}, gone = new Set(), cloudIds = new Set(), lastFail = "", cloudTimer = null, firstSnap = true;
 const mine = () => state.bots.filter(b => !SAMPLE_IDS.has(b.id));
 const note = t => { $("syncNote").textContent = t; };
+const within = (pr, ms = 10000) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error("your account didn't answer")), ms))]);
+// Says how many of your bots your account really holds, from its last answer.
+function status() {
+  const n = cloudIds.size, here = mine().filter(b => !cloudIds.has(b.id)).length;
+  note(here ? `Saving ${here} bot${here > 1 ? "s" : ""} to your account…` : n ? `${n} bot${n > 1 ? "s" : ""} saved to your account` : "Your account has no bots yet: make one with + New bot");
+}
+const where = b => SAMPLE_IDS.has(b.id) ? "Sample, this browser only" : !db ? "Only in this browser" : cloudIds.has(b.id) ? "Saved to your account" : "Not in your account yet";
 function cloudSync() {
   if (!db || !me || firstSnap) return;
   clearTimeout(cloudTimer);
@@ -341,18 +348,19 @@ function cloudSync() {
       for (const b of mine()) {
         here.add(b.id); const json = JSON.stringify(b);
         if (lastWritten[b.id] === json) continue;
-        lastWritten[b.id] = json;
-        await db.doc(`data/users/${me}/${b.id}`).set({ json, updated: Date.now() });
+        note("Saving to your account…");
+        try { await within(db.doc(`data/users/${me}/${b.id}`).set({ json, updated: Date.now() })); lastWritten[b.id] = json; cloudIds.add(b.id); }
+        catch (e) { lastFail = String(e?.message || e || "no answer").slice(0, 80); throw e; }
       }
-      for (const id of Object.keys(lastWritten)) if (!here.has(id)) { delete lastWritten[id]; gone.add(id); await db.doc(`data/users/${me}/${id}`).delete(); }
-      note("Saved to your account");
-    } catch { note("Couldn't save to your account: saved in this browser"); }
+      for (const id of Object.keys(lastWritten)) if (!here.has(id)) { delete lastWritten[id]; gone.add(id); cloudIds.delete(id); await db.doc(`data/users/${me}/${id}`).delete(); }
+      status();
+    } catch { note(`Not saved to your account (${lastFail}). Retrying…`); setTimeout(cloudSync, 15000); }
   }, 700);
 }
 function fromCloud(snap) {
   if (snap.metadata?.fromCache) return;
   const cloud = {};
-  for (const d of snap.docs) { try { const b = JSON.parse(d.data().json); if (b && b.id === d.id && b.bot && TYPES[b.type]) cloud[d.id] = b; } catch {} }
+  for (const d of snap.docs || []) { try { const id = d.id || d.ref?.id || String(d.path || "").split("/").pop(), b = JSON.parse(d.data().json); if (b && b.id === id && b.bot && TYPES[b.type]) cloud[id] = b; } catch {} }
   let changed = false;
   const typingIn = id => id === state.edit && document.activeElement?.closest?.("#form");
   for (const b of mine()) {
@@ -363,10 +371,12 @@ function fromCloud(snap) {
     lastWritten[b.id] = json;
   }
   for (const [id, c] of Object.entries(cloud)) if (!byId(id) && !gone.has(id)) { state.bots.push(c); lastWritten[id] = JSON.stringify(c); changed = true; }
+  cloudIds = new Set(Object.keys(cloud));
   const wasFirst = firstSnap; firstSnap = false;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
   if (wasFirst) cloudSync();                    // bots made in this browser before, not yet in your account
-  note("Saved to your account");
+  status();
+  if (location.hash === "#bots" && !document.activeElement?.closest?.("#form")) renderBots();
   if (changed && !document.activeElement?.closest?.("#form")) route(true);
 }
 (async () => {
@@ -410,7 +420,7 @@ function botRows(compact) {
   return `<div class="scroll"><table class="stack"><thead><tr><th>Bot</th><th>Status</th><th class="n">Visits</th>${compact ? "" : '<th class="n">Finished</th>'}<th class="n">Leads</th><th class="n">Spend</th>${compact ? "" : '<th class="n">Recorded</th>'}<th></th></tr></thead><tbody>` +
     state.bots.map(b => {
       const lines = scriptLines(b).length;
-      return `<tr><td class="tt">${esc(b.bot.title || "Untitled bot")}<small>${esc(TYPES[b.type][0])} · host ${esc(b.bot.name)}</small></td>
+      return `<tr><td class="tt">${esc(b.bot.title || "Untitled bot")}<small>${esc(TYPES[b.type][0])} · host ${esc(b.bot.name)}${compact ? "" : ` · ${esc(where(b))}`}</small></td>
       <td><span class="pill ${b.status}">${b.status === "live" ? "Live" : "Draft"}</span></td><td class="n">${num(b.st.visits)}</td>
       ${compact ? "" : `<td class="n">${b.st.visits ? Math.round(b.st.done * 100) + "%" : "–"}</td>`}<td class="n">${num(b.st.leads)}</td><td class="n">${money(spendOf(b))}</td>
       ${compact ? "" : `<td class="n">${recCount(b)} of ${lines}</td>`}
