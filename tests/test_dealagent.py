@@ -122,3 +122,8 @@ def test_spending_cap_pauses_the_agent():
     h = panel("capped")
     store.add_spend("capped", "claude", 999)
     assert C.post("/api/talk", json={"said": "10% off"}, headers=h).status_code == 503
+
+
+def test_demo_page_is_served_for_trying_the_mic():
+    r = C.get("/demo")
+    assert r.status_code == 200 and "Happy Dispensary (demo)" in r.text

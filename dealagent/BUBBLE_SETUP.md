@@ -185,6 +185,7 @@ These need backend workflows, which require a paid Bubble plan.
 |---|---|
 | The panel is blank | The `iframe` `src` must be the dynamic `agent_url`. The page's domain must also be in the agent's `DEALAGENT_EMBED_ORIGINS`. |
 | "This panel has expired" | Reload the page (links last 12 h). |
-| The mic does nothing | The iframe is missing `allow="microphone"`, or the browser blocked the mic. Typing still works. |
+| "Microphone is blocked" | The iframe needs `allow="microphone"` exactly as in Step 5. If it has that, the person denied the mic once: tap the lock or “aA” icon by the address, allow Microphone, and reload. Typing always works. |
+| "Mic is off in this preview" | The page was opened as a file or inside a preview window. Open it from its web address instead (the agent's `/demo` page works for trying it). |
 | Drafts work but posting fails | The workflow name is wrong, *run without authentication* is ticked, the token is wrong, or `BUBBLE_WF_BASE` points at the wrong version. The agent's server log shows Bubble's error. |
 | Dates are off by hours | The Store's `timezone` is missing or wrong. |

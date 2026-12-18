@@ -182,7 +182,7 @@
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
 
   async function api(path, body, raw) {
-    const r = await fetch(path, { method: body === undefined ? "GET" : "POST",
+    const r = await fetch(path, { method: body === undefined && !raw ? "GET" : "POST",
       headers: Object.assign({ Authorization: "Bearer " + token }, raw ? { "Content-Type": raw.type || "audio/webm" } : body !== undefined ? { "Content-Type": "application/json" } : {}),
       body: raw ? raw : body !== undefined ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
@@ -331,9 +331,24 @@
     recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.continuous = false;
     let finalText = "";
     recog.onresult = e => { let t = ""; for (const r of e.results) t += r[0].transcript; finalText = t; $("hint").textContent = t; };
-    recog.onerror = e => { mode(""); status(e.error === "not-allowed" ? "Microphone is blocked" : "I didn't catch that", e.error === "not-allowed" ? "Allow the mic, or type below." : "Tap and try again.", e.error === "not-allowed"); };
-    recog.onend = () => { recog = null; mode(""); finalText.trim() ? send(finalText) : null; };
+    recog.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") return micBlocked();
+      if (e.error === "audio-capture") return micBlocked("nomic");
+      mode(""); status("I didn't catch that", "Tap and try again.");
+    };
+    recog.onend = () => { clearTimeout(stopTimer); recog = null; if ($("app").classList.contains("listening")) mode(""); if (finalText.trim()) send(finalText); };
     recog.start(); mode("listening"); status("Listening…", "");
+    stopTimer = setTimeout(() => recog && recog.stop(), 15000);   // never sit on "Listening…" forever
+  }
+
+  // Why the mic failed, in words a budtender can act on.
+  function micBlocked(kind) {
+    mode("");
+    const local = location.protocol === "file:" || location.protocol === "about:" || location.origin === "null";
+    if (kind === "nomic") return status("No microphone found", "Plug in or turn on a mic, or type below.", true);
+    if (!window.isSecureContext && !local) return status("Mic needs a secure link", "Open the https:// address, or type below.", true);
+    if (local) return status("Mic is off in this preview", "Open the page from its web address to talk, or type below.", true);
+    return status("Microphone is blocked", "Tap the lock or “aA” icon by the address, allow Microphone, then reload. Or type below.", true);
   }
 
   $("mic").onclick = async () => {
@@ -341,11 +356,12 @@
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     if (rec?.state === "recording") return rec.stop();
     if (recog) return recog.stop();
+    if (location.origin === "null") return micBlocked();      // a preview or local file: browsers give it no mic
     try {
       if (S.serverListening && window.MediaRecorder && navigator.mediaDevices) await startRecording();
       else if (SR) startBrowserRecognition();
       else status("Voice isn't available in this browser", "Type your deal below instead.", true);
-    } catch (e) { stopAll(); mode(""); status("Microphone is blocked", "Allow the mic for this site, or type below.", true); }
+    } catch (e) { stopAll(); recog = null; micBlocked(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "nomic" : ""); }
   };
 
   setVoiceIcon();

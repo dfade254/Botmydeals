@@ -5,6 +5,7 @@ and posts it to the Bubble site when they say yes.
 
   POST /api/session   Bubble (server side, with DEALAGENT_API_KEY) -> a panel link for one store
   GET  /panel         the mic panel Bubble shows in an iframe
+  GET  /demo          a try-it demo with a pretend server (posts nothing)
   POST /api/talk      what the staff member said -> drafts, a spoken reply, and posting on "yes"
   POST /api/publish   the Post button: send the drafts on screen to Bubble
   POST /api/listen    a recorded clip -> text (Deepgram), for phones without free speech recognition
@@ -25,6 +26,7 @@ from . import agent, bubble, config, listen, posts, session, store
 
 app = FastAPI(title="DispoHype deal agent", docs_url=None, redoc_url=None)
 PANEL = pathlib.Path(__file__).with_name("panel.html")
+DEMO = pathlib.Path(__file__).parent / "demo" / "dispohype-voice-posting-demo.html"
 RULES = {"session": [(60, 60)], "talk": [(20, 60), (300, 86400)], "listen": [(20, 60), (300, 86400)],
          "publish": [(20, 60), (200, 86400)]}
 _hits: dict[tuple[str, str], deque] = defaultdict(deque)
@@ -152,6 +154,12 @@ def panel():
         "Content-Security-Policy": f"frame-ancestors {config.EMBED_ORIGINS}",
         "Permissions-Policy": "microphone=(self)",
         "Cache-Control": "no-cache"})
+
+
+@app.get("/demo", response_class=HTMLResponse)
+def demo():
+    """The standalone demo (pretend server, posts nothing), at a real address so the mic works."""
+    return HTMLResponse(DEMO.read_text(), headers={"Cache-Control": "no-cache", "Permissions-Policy": "microphone=(self)"})
 
 
 @app.get("/api/me")

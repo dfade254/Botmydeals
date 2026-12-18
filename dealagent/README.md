@@ -38,7 +38,8 @@ uvicorn dealagent.app:app --port 8100
 
 For credentials, run `ant auth login` or set `ANTHROPIC_API_KEY`. Try it offline with
 `DEALAGENT_FAKE=1`, which gives canned drafts, posts nothing and bills nothing. Run the tests with
-`pytest tests/test_dealagent.py`.
+`pytest tests/test_dealagent.py`. Once it's hosted, `https://<your agent>/demo` is a try-it page with a working mic
+(pretend posting, nothing is saved).
 
 **Hosting:** use any host that gives a public https address and keeps a small disk, such as Render,
 Railway or Fly.io. Build from the repository root with `docker build -f dealagent/Dockerfile -t dealagent .`,
