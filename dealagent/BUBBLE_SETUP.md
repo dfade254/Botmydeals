@@ -130,7 +130,7 @@ Leave all four `<…>` parameters **not** private, because the page fills them i
 
 ## Step 5: The "Post a deal" page
 
-1. Create a page named **`post-deal`**. Make it responsive, about 420 px wide on phones and centered up to 640 px on desktop, with background `#0b0714` so it blends with the panel.
+1. Create a page named **`post-deal`**. Make it responsive, about 420 px wide on phones and centered up to 640 px on desktop, with background `#080808` so it blends with the panel.
 2. Only signed-in staff can use it. In **Page is loaded**: if `Current User is logged out` or `Current User's store is empty`, go to the login page.
 3. Add a custom state on the page: **`agent_url`**, type text.
 4. In the workflow **Page is loaded**, only when `Current User's store is not empty`:
@@ -144,7 +144,7 @@ Leave all four `<…>` parameters **not** private, because the page fills them i
 
 ```html
 <iframe src="[page's agent_url]" allow="microphone; autoplay"
-        style="width:100%;height:100%;min-height:760px;border:0;display:block;background:#0b0714"></iframe>
+        style="width:100%;height:100%;min-height:760px;border:0;display:block;background:#080808"></iframe>
 ```
 
 The `allow="microphone"` part is required, or the mic won't work. A link lasts 12 hours, and reloading the page gets a fresh one.
