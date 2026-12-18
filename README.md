@@ -13,6 +13,11 @@ model can replace the renderer without touching anything else.
 The full product (sales, course and webinar bots with create, talk, edit and admin pages) is in
 [`botbuilder/`](botbuilder/README.md). Run: `uvicorn botbuilder.app:app`.
 
+## DispoHype deal agent
+
+Voice posting for dispensaries on DispoHype (Bubble): staff say a deal, the agent drafts it and posts it.
+See [`dealagent/`](dealagent/README.md) and the Bubble wiring guide [`dealagent/BUBBLE_SETUP.md`](dealagent/BUBBLE_SETUP.md).
+
 ## How it works
 
 ```

@@ -1,0 +1,124 @@
+"""DispoHype deal agent. Runs offline: DEALAGENT_FAKE gives canned drafts and transcripts and
+skips Bubble, so nothing is billed or posted."""
+import datetime as dt
+import os
+import tempfile
+
+os.environ["DEALAGENT_FAKE"] = "1"
+os.environ["DEALAGENT_DATA"] = tempfile.mkdtemp()
+os.environ["DEALAGENT_API_KEY"] = "test-key"
+os.environ["DEALAGENT_SESSION_SECRET"] = "test-secret"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from dealagent import app as appmod, posts, session, store
+
+C = TestClient(appmod.app)
+KEY = {"Authorization": "Bearer test-key"}
+
+
+@pytest.fixture(autouse=True)
+def fresh():
+    appmod.reset_limits()
+    yield
+
+
+def panel(store_id="store123"):
+    r = C.post("/api/session", json={"store_id": store_id, "store_name": "Green Room", "timezone": "America/Denver"}, headers=KEY)
+    assert r.status_code == 200
+    token = r.json()["url"].split("#t=")[1]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def today():
+    return dt.datetime.now(posts.tz("America/Denver")).date()
+
+
+def test_session_needs_the_api_key():
+    assert C.post("/api/session", json={"store_id": "s"}).status_code == 401
+    assert C.post("/api/session", json={"store_id": "s"}, headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert C.post("/api/session", json={}, headers=KEY).status_code == 400
+
+
+def test_bad_timezone_falls_back():
+    r = C.post("/api/session", json={"store_id": "s", "timezone": "Mars/Base"}, headers=KEY)
+    tok = r.json()["url"].split("#t=")[1]
+    assert session.read(tok)["z"] == "America/Los_Angeles"
+
+
+def test_forged_or_missing_token_is_refused():
+    h = panel()
+    tok = h["Authorization"][7:]
+    body, sig = tok.split(".")
+    assert C.get("/api/me", headers={"Authorization": f"Bearer {body}.{sig[:-2]}xx"}).status_code == 401
+    assert C.get("/api/me").status_code == 401
+    assert C.get("/api/me", headers=h).json()["store"] == "Green Room"
+
+
+def test_panel_is_framed_only_by_the_site():
+    r = C.get("/panel")
+    assert "frame-ancestors" in r.headers["content-security-policy"]
+    assert "dispohype.com" in r.headers["content-security-policy"]
+    assert "Post a" in r.text
+
+
+def test_talk_drafts_then_yes_publishes_once():
+    h = panel()
+    r = C.post("/api/talk", json={"said": "20 percent off on all Stiiizy pods"}, headers=h).json()
+    assert r["action"] == "draft" and r["posts"][0]["title"].startswith("20% off")
+    r2 = C.post("/api/talk", json={"said": "yes post it", "posts": r["posts"], "last_say": r["say"]}, headers=h).json()
+    assert r2["action"] == "publish" and r2["published"]["ok"]
+    first_id = r2["published"]["results"][0]["id"]
+    # the same post again (a double tap) is not a second post
+    r3 = C.post("/api/publish", json={"posts": r["posts"]}, headers=h).json()
+    assert r3["results"][0]["id"] == first_id
+
+
+def test_publish_checks_every_post():
+    h = panel()
+    past = (today() - dt.timedelta(days=3)).isoformat()
+    bad = {"kind": "deal", "title": "Old deal", "start_date": past, "end_date": past}
+    r = C.post("/api/publish", json={"posts": [bad]}, headers=h).json()
+    assert not r["ok"] and "already ended" in r["problems"][0]
+    r = C.post("/api/publish", json={"posts": [{"kind": "deal", "title": "No dates"}]}, headers=h).json()
+    assert "needs dates" in r["problems"][0]
+
+
+def test_flags_go_to_review():
+    h = panel()
+    r = C.post("/api/talk", json={"said": "gummies that cure anxiety, 10% off on Wana"}, headers=h).json()
+    assert r["posts"][0]["compliance_flags"]
+    p = r["posts"][0]
+    out = posts.for_bubble(posts.clean(p, today())[0], "store123", "America/Denver", "x", "k")
+    assert out["needs_review"] is True and out["review_notes"]
+
+
+def test_bubble_body_has_timestamps_in_store_time():
+    t = today().isoformat()
+    p, why = posts.clean({"kind": "event", "title": "Cookies pop-up", "start_date": t, "end_date": t,
+                          "start_time": "14:00", "end_time": "18:00", "repeat_days": ["Sat", "Mon"]}, today())
+    assert why is None
+    b = posts.for_bubble(p, "s1", "America/Denver", "said", "k1")
+    assert b["starts_at"].startswith(f"{t}T14:00:00") and b["starts_at"][-6:] in ("-07:00", "-06:00")
+    assert b["ends_at"].startswith(f"{t}T18:00:00")
+    assert b["repeat_days"] == "Mon,Sat" and b["store"] == "s1" and b["needs_review"] is False
+
+
+def test_times_must_make_sense():
+    t = today().isoformat()
+    _, why = posts.clean({"kind": "event", "title": "x", "start_date": t, "end_date": t,
+                          "start_time": "18:00", "end_time": "14:00"}, today())
+    assert why and "ends before" in why
+
+
+def test_listen_and_limits():
+    h = panel()
+    assert C.post("/api/listen", content=b"x" * 5000, headers={**h, "Content-Type": "audio/webm"}).json()["text"]
+    assert C.post("/api/listen", content=b"x" * 10, headers={**h, "Content-Type": "text/plain"}).status_code == 415
+
+
+def test_spending_cap_pauses_the_agent():
+    h = panel("capped")
+    store.add_spend("capped", "claude", 999)
+    assert C.post("/api/talk", json={"said": "10% off"}, headers=h).status_code == 503
