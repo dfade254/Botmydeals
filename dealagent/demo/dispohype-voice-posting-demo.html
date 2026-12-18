@@ -441,6 +441,9 @@
   }
   // Apps that show web pages inside themselves (the Claude app, Facebook, Instagram...) often give
   // pages no mic at all, whatever the phone's settings say.
+  // A preview or sandboxed frame has the address "null" and no mic. A file opened from the phone
+  // also reads "null", but Chrome may still ask for the mic there, so it gets to try.
+  const lockedFrame = () => location.origin === "null" && location.protocol !== "file:";
   const inAppBrowser = () => /; wv\)|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|GSA\//i.test(navigator.userAgent);
   async function micBlocked(kind) {
     mode(""); $("openTab").classList.remove("on");
@@ -497,10 +500,10 @@
     if (recog) return recog.stop();
     $("openTab").classList.remove("on");
     if (!navigator.mediaDevices?.getUserMedia) {
-      return location.origin === "null" || !window.isSecureContext ? micBlocked()
+      return lockedFrame() || location.protocol === "file:" || !window.isSecureContext ? micBlocked()
         : status("Voice isn't available in this browser", "Type your deal below instead.", true);
     }
-    if (location.origin === "null" || !micAllowedHere()) return micBlocked();
+    if (lockedFrame() || !micAllowedHere()) return micBlocked();     // files opened from the phone still get to try
     try {
       if (S.serverListening && window.MediaRecorder) await startRecording();     // asks as it starts
       else if (SR) { status("Allow the microphone", "Your browser will ask. Tap Allow."); await askForMic(); startBrowserRecognition(); }
