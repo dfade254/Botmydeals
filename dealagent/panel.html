@@ -367,7 +367,8 @@
   // pages no mic at all, whatever the phone's settings say.
   // A preview or sandboxed frame has the address "null" and no mic. A file opened from the phone
   // also reads "null", but Chrome may still ask for the mic there, so it gets to try.
-  const lockedFrame = () => location.origin === "null" && location.protocol !== "file:";
+  const lockedFrame = () => location.origin === "null" && !/^(file|content):$/.test(location.protocol);
+  const savedFile = () => /^(file|content):$/.test(location.protocol);
   const inAppBrowser = () => /; wv\)|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|GSA\//i.test(navigator.userAgent);
   async function micBlocked(kind) {
     mode(""); $("openTab").classList.remove("on");
@@ -377,6 +378,15 @@
     if (location.origin === "null" || !micAllowedHere())
       return offerOwnTab("This window can't use the mic", "Open it in its own tab and tap Allow when your browser asks. Or type below.");
     if (!window.isSecureContext) return status("Mic needs a secure link", "Open the https:// address, or type below.", true);
+    if (savedFile()) {
+      // Chrome on Android never lets a page opened from a saved file use the mic, and reports it as
+      // "denied", whatever the phone's settings say. Only pages from an https:// address can.
+      const online = document.documentElement.dataset.online || "";
+      status("Saved files can't use the mic", online ? "Chrome only allows the mic on web pages. Open the online version, or type below."
+                                                     : "Chrome only allows the mic on web pages (https://). Type below instead.", true);
+      if (online) { $("openTab").href = online; $("openTab").textContent = "Open the online version →"; $("openTab").classList.add("on"); }
+      return;
+    }
     const state = await micPermission();
     if (state === "denied")
       return status("Microphone is turned off for this site", "Tap the lock or “aA” icon by the address, set Microphone to Allow, then reload. Or type below.", true);
@@ -424,7 +434,7 @@
     if (recog) return recog.stop();
     $("openTab").classList.remove("on");
     if (!navigator.mediaDevices?.getUserMedia) {
-      return lockedFrame() || location.protocol === "file:" || !window.isSecureContext ? micBlocked()
+      return lockedFrame() || savedFile() || !window.isSecureContext ? micBlocked()
         : status("Voice isn't available in this browser", "Type your deal below instead.", true);
     }
     if (lockedFrame() || !micAllowedHere()) return micBlocked();     // files opened from the phone still get to try
