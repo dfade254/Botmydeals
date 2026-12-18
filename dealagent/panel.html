@@ -163,8 +163,8 @@
 </div>
 
 <div class="bar"><div class="inner">
-  <form class="type" id="typeForm"><input id="typed" placeholder="Or type it…" autocomplete="off" maxlength="1500">
-    <button class="send" aria-label="Send">➤</button></form>
+  <div class="type" id="typeForm"><input id="typed" placeholder="Or type it…" autocomplete="off" maxlength="1500" enterkeyhint="send">
+    <button class="send" id="sendBtn" type="button" aria-label="Send">➤</button></div>
   <button class="post" id="post">Post it</button>
 </div></div>
 
@@ -172,10 +172,12 @@
 (() => {
   const $ = id => document.getElementById(id);
   const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
-  history.replaceState(null, "", location.pathname);      // keep the link out of the address bar
+  try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch {}   // keep the link out of the address bar
+  const saved = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };   // storage can be blocked in embedded frames
   const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   const S = { posts: [], lastSay: "", transcript: [], busy: false, serverListening: false,
-              speak: localStorage.getItem("dh_speak") !== "0" };
+              speak: saved.get("dh_speak") !== "0" };
   const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
 
@@ -284,8 +286,10 @@
     finally { S.busy = false; $("post").disabled = false; }
   };
   $("again").onclick = () => { $("done").classList.remove("on"); $("say").classList.remove("on"); status("Tap and tell me your deal"); };
-  $("typeForm").onsubmit = e => { e.preventDefault(); const v = $("typed").value; $("typed").value = ""; send(v); };
-  $("voice").onclick = () => { S.speak = !S.speak; localStorage.setItem("dh_speak", S.speak ? "1" : "0"); setVoiceIcon(); if (!S.speak) speechSynthesis?.cancel(); };
+  const submitTyped = () => { const v = $("typed").value; $("typed").value = ""; send(v); };   // no <form>: embedded frames may block form submits
+  $("sendBtn").onclick = submitTyped;
+  $("typed").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitTyped(); } });
+  $("voice").onclick = () => { S.speak = !S.speak; saved.set("dh_speak", S.speak ? "1" : "0"); setVoiceIcon(); if (!S.speak && "speechSynthesis" in window) speechSynthesis.cancel(); };
 
   // ----- listening: record a clip for the server, or the browser's own recognition -----
   let rec = null, chunks = [], stream = null, meter = null, stopTimer = null, recog = null;
