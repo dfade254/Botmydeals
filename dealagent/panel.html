@@ -363,8 +363,13 @@
     status(title, href ? hint : "Open the page from its web address to talk, or type below.", true);
     $("openTab").href = href; $("openTab").classList.toggle("on", !!href);
   }
+  // Apps that show web pages inside themselves (the Claude app, Facebook, Instagram...) often give
+  // pages no mic at all, whatever the phone's settings say.
+  const inAppBrowser = () => /; wv\)|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|GSA\//i.test(navigator.userAgent);
   async function micBlocked(kind) {
     mode(""); $("openTab").classList.remove("on");
+    if (inAppBrowser())
+      return offerOwnTab("This app's browser can't use the mic", "Open this page in Chrome or Safari, then tap the mic and choose Allow. Or type below.");
     if (kind === "nomic") return status("No microphone found", "Plug in or turn on a mic, or type below.", true);
     if (location.origin === "null" || !micAllowedHere())
       return offerOwnTab("This window can't use the mic", "Open it in its own tab and tap Allow when your browser asks. Or type below.");
@@ -380,8 +385,37 @@
     s.getTracks().forEach(t => t.stop());
   }
 
+  // On a Claude artifact page the frame has no mic of its own; Claude's dictation provides it
+  // (Chrome and the desktop app). Elsewhere window.claude doesn't exist and this does nothing.
+  let dict = null, dictText = "", dictOn = false;
+  window.claude?.use?.("dictation").then(dd => {
+    if (!dd) return;
+    dict = dd;
+    dd.onPartial(({ text }) => { $("hint").textContent = (dictText + " " + text).trim(); });
+    dd.onFinal(({ text }) => { dictText = (dictText + " " + text).trim(); $("hint").textContent = dictText; });
+    dd.onState(({ state }) => {
+      dictOn = state === "listening";
+      if (dictOn) { mode("listening"); status("Listening… tap when you're done", dictText); return; }
+      mode("");
+      const said = dictText.trim(); dictText = "";
+      if (said) send(said); else status("Tap and tell me your deal", "");
+    });
+  }).catch(() => {});
+  function dictClick() {
+    if (dictOn) { dict.stop().catch(() => {}); return; }
+    dictText = ""; $("openTab").classList.remove("on");
+    status("Allow the microphone", "Your browser may ask once. Tap Allow.");
+    dict.start().catch(err => {
+      mode("");
+      if (/not_granted/.test(String(err && (err.code || err.message || err))))
+        status("Mic not allowed", "You said no to the mic for this page. Type below instead.", true);
+      else status("Tap the mic to try again", "Or type below.");
+    });
+  }
+
   $("mic").onclick = async () => {
     if (S.busy) return;
+    if (dict) return dictClick();            // must start straight from the tap
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     if (rec?.state === "recording") return rec.stop();
     if (recog) return recog.stop();
