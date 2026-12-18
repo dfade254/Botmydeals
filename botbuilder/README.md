@@ -40,8 +40,18 @@ Open **Host tools** on your owner link:
 
 1. **Edit** what the host knows: slides or lessons, FAQ, offer, checkout link (https only). It saves to the server as you go.
 2. **Record the missing lines now**: records every scripted line once with your Cartesia voice. Edit a slide and press it again: only the changed lines are recorded, and recordings of removed lines are deleted.
-3. **Host's face**: upload a front-facing photo (with consent) and the page uses that face.
-4. Watch **analytics** (all visitors), **this month's spend** against your cap, and **download emails** as CSV.
+3. **Host's face**: pick a host from the library, or upload a front-facing photo (with consent) and the page uses that face.
+4. **Colour scheme**: Midnight, Daylight, Forest, Noir & gold, Blush, Studio or Ocean. Each repaints the whole page (background, panels, text, slides, heading font). The accent follows the scheme unless you pick your own.
+5. Watch **analytics** (all visitors), **this month's spend** against your cap, and **download emails** as CSV.
+
+### Adding hosts to the library
+
+```bash
+python tools/add_avatar.py photo.jpg --id ava --name Ava     # → web_demo/avatars/ava.json + index.json
+python tools/add_avatar.py --remove ava
+```
+
+Use photos you have the right to use: one face, looking at the camera, evenly lit, mouth closed. Needs `models/` (`scripts/download_models.sh`). Every bot owner can then pick the host; commit the new files to ship them.
 
 ## Endpoints
 
@@ -56,6 +66,7 @@ Open **Host tools** on your owner link:
 | `POST /api/bots/{id}/tts` | voice for one line: only this bot's scripted lines and Claude's answers from the last 15 minutes, so it can't be used to voice anything else |
 | `POST /api/bots/{id}/stt` | a push-to-talk clip (≤ 1.5 MB) → text |
 | `POST /api/bots/{id}/event` · `/lead` | analytics and emails from visitors |
+| `GET /api/avatars` · `/avatars/{host}.json` | the host library (names and thumbnails) · one host's face |
 | `GET /narration/{id}/{file}` | recordings, cached for a year (each name is a hash of its text) |
 | `GET /healthz` | which providers are on, and this month's total spend |
 

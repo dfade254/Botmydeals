@@ -14,6 +14,7 @@ import asyncio
 import csv
 import io
 import json
+import pathlib
 import re
 import time
 from collections import defaultdict, deque
@@ -85,12 +86,39 @@ def home():
     return HOME.replace("{{KEY}}", "" if not config.CREATE_KEY else '<label>Creation key <input id="key" type="password" autocomplete="off"></label>')
 
 
+def _avatar_file(slug: str, choice) -> pathlib.Path:
+    """The face a bot's page shows: its owner's own photo, a host from the library, or the default."""
+    own = portrait.path(slug)
+    if choice == "own" and own.exists():
+        return own
+    if isinstance(choice, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", choice):
+        lib = config.AVATAR_LIBRARY / f"{choice}.json"
+        if lib.exists():
+            return lib
+    return own if own.exists() and not choice else config.DEFAULT_AVATAR
+
+
+@app.get("/api/avatars")
+def avatars():
+    """The host library for the picker: id, name and a small thumbnail each."""
+    idx = config.AVATAR_LIBRARY / "index.json"
+    return json.loads(idx.read_text()) if idx.exists() else []
+
+
+@app.get("/avatars/{host}.json")
+def avatar_json(host: str):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", host) or not (config.AVATAR_LIBRARY / f"{host}.json").exists():
+        raise HTTPException(404)
+    return FileResponse(config.AVATAR_LIBRARY / f"{host}.json", media_type="application/json",
+                        headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.get("/b/{slug}", response_class=HTMLResponse)
 def page(slug: str):
     b = _bot(slug)
-    av = portrait.path(slug)
-    avatar = (av if av.exists() else config.DEFAULT_AVATAR).read_text()
-    srv = {"slug": slug, "type": b["type"], "bot": store.bot_content(b),
+    content = store.bot_content(b)
+    avatar = _avatar_file(slug, (content or {}).get("avatar")).read_text()
+    srv = {"slug": slug, "type": b["type"], "bot": content,
            "features": {"ai": config.have_claude(), "tts": config.have_tts(), "stt": config.have_stt(), "record": config.have_tts()}}
     html = (config.PAGE_TEMPLATE.read_text()
             .replace("/*AVATAR*/", _esc(avatar))
@@ -171,6 +199,9 @@ async def upload_portrait(slug: str, request: Request):
         await asyncio.to_thread(portrait.build, data, slug)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    c = store.bot_content(b)                           # the new photo becomes the host
+    if c is not None:
+        store.save_bot(slug, b["type"], {**c, "avatar": "own"}, store.bot_lines(b))
     return {"ok": True}
 
 

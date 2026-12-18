@@ -8,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = pathlib.Path(os.environ.get("BOTBUILDER_DATA", ROOT / "data" / "botbuilder"))
 PAGE_TEMPLATE = ROOT / "web_demo" / "index.template.html"
 DEFAULT_AVATAR = ROOT / "web_demo" / "avatar.json"
+AVATAR_LIBRARY = ROOT / "web_demo" / "avatars"          # tools/add_avatar.py adds hosts here
 
 # Claude answers the questions the script can't. Opus 5.5 gives the best answers;
 # the script, FAQ and recordings still handle most of the talking at no cost.

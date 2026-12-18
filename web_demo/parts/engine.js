@@ -1,8 +1,19 @@
 {
 const $ = id => document.getElementById(id);
-const A = JSON.parse($("avatarData").textContent);
-const S = A.size, N = A.points.length / 2;
-const P = A.points, F = A.fields;
+// The host's face. setAvatar() swaps it at runtime (the builder's host picker), so these are let.
+let A = JSON.parse($("avatarData").textContent);
+let S = A.size, N = A.points.length / 2;
+let P = A.points, F = A.fields;
+
+// ---------- colour schemes (the CSS for each is in head.html) ----------------
+const SCHEMES = [
+  { id: "midnight", name: "Midnight", bg: "#0b0f14", accent: "#7c8cff" },
+  { id: "daylight", name: "Daylight", bg: "#f7f6f2", accent: "#2f5bea" },
+  { id: "forest", name: "Forest", bg: "#0c1511", accent: "#4fd1a1" },
+  { id: "noir", name: "Noir & gold", bg: "#0a0a0a", accent: "#d4a64a" },
+  { id: "blush", name: "Blush", bg: "#fff5f0", accent: "#e2553a" },
+  { id: "studio", name: "Studio", bg: "#f2f4f7", accent: "#0f766e" },
+  { id: "ocean", name: "Ocean", bg: "#06141f", accent: "#38bdf8" }];
 
 // ---------- sample business content -----------------------------------
 const ABOUT = "Northwind Coaching helps freelance designers get steady clients. The founder ran a design studio for ten years. The program is online and works in any time zone.";
@@ -18,7 +29,7 @@ const STEPS = [["Why work comes in waves", "Most freelancers rely on referrals. 
 const SAMPLE = { title: "Get Steady Clients", tagline: "A simple weekly system that turns feast-or-famine freelancing into a steady stream of projects you actually want.",
   cta: "Join Steady Clients – $499", name: "Maya", business: "Northwind Coaching", about: ABOUT, offer: OFFER, faq: FAQ, steps: STEPS, checkout: "https://example.com/checkout",
   includes: ["Six weeks of guided, step-by-step work", "Weekly live group coaching calls", "Ready-to-send outreach templates", "A private community of working designers"],
-  guarantee: "30-day money-back guarantee", booking: "", accent: "#7c8cff", logo: "",
+  guarantee: "30-day money-back guarantee", booking: "", accent: "", logo: "", theme: "midnight", avatar: "maya",
   testimonials: [{ quote: "Sample testimonial: I went from two clients a year to a waiting list. The weekly hour is the habit that changed everything.", name: "Sample client, brand designer" },
     { quote: "Sample testimonial: Pricing in three options felt strange for a week. Now most clients pick the middle one, just like Maya said.", name: "Sample client, web designer" }] };
 // Served by the Bot Builder server: the bot's content, its id and what the server offers
@@ -56,26 +67,42 @@ const fs = `precision mediump float;uniform sampler2D t;varying vec2 uv;void mai
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+const bufs = {};
 function attr(name, data, n) {
-  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  const b = bufs[name] || (bufs[name] = gl.createBuffer()); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
   const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0);
 }
-attr("r", P, 2);
-const f1 = [], f2 = [];
-for (let i = 0; i < N; i++) { f1.push(F.open_dy[i], F.round_dy[i], F.press_dy[i], F.tuck_dy[i]); f2.push(F.width_dx[i], F.blink_dy[i]); }
-attr("f1", f1, 4); attr("f2", f2, 2);
-const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(A.tris), gl.STATIC_DRAW);
+const ib = gl.createBuffer();
 const U = n => gl.getUniformLocation(prog, n);
-gl.uniform1f(U("sz"), S);
-const img = new Image();
-let ready = false;
-img.onload = () => {
-  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  ready = true;
-};
-img.src = A.image;
+const tex = gl.createTexture();
+let ready = false, LIP = A.lip, avatarSeq = 0;
+function okAvatar(a) {
+  return a && typeof a === "object" && Number.isFinite(a.size) && Array.isArray(a.points) && Array.isArray(a.tris) && a.fields &&
+    ["open_dy", "round_dy", "press_dy", "tuck_dy", "width_dx", "blink_dy"].every(k => Array.isArray(a.fields[k]) && a.fields[k].length === a.points.length / 2) &&
+    Array.isArray(a.upperInner) && Array.isArray(a.lowerInner) && Array.isArray(a.lip) && typeof a.image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a.image);
+}
+function setAvatar(a, trusted = false) {
+  if (!trusted && !okAvatar(a)) return false;
+  const my = ++avatarSeq, im = new Image();
+  im.onload = () => {
+    if (my !== avatarSeq) return;                      // a newer pick arrived while this one loaded
+    A = a; S = a.size; N = a.points.length / 2; P = a.points; F = a.fields; LIP = a.lip;
+    $("gl").width = $("ov").width = S; $("gl").height = $("ov").height = S;
+    attr("r", P, 2);
+    const f1 = [], f2 = [];
+    for (let i = 0; i < N; i++) { f1.push(F.open_dy[i], F.round_dy[i], F.press_dy[i], F.tuck_dy[i]); f2.push(F.width_dx[i], F.blink_dy[i]); }
+    attr("f1", f1, 4); attr("f2", f2, 2);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(A.tris), gl.STATIC_DRAW);
+    gl.uniform1f(U("sz"), S);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    ready = true;
+  };
+  im.src = a.image;
+  return true;
+}
+setAvatar(A, true);                                    // the page's own host
 
 // Controls -> vertex positions (same model as the Python engine)
 function controls(m, blink) {
@@ -87,7 +114,6 @@ function point(i, c) {
   return [P[2 * i] + F.width_dx[i] * c.c2[0],
     P[2 * i + 1] + F.open_dy[i] * c.c1[0] + F.round_dy[i] * c.c1[1] + F.press_dy[i] * c.c1[2] + F.tuck_dy[i] * c.c1[3] + F.blink_dy[i] * c.c2[1]];
 }
-const LIP = A.lip;
 const rgb = (k, add, a = 1) => `rgba(${LIP.map(v => Math.round(v * k + add)).join(",")},${a})`;
 function interior(c, teethAmt) {
   ov.clearRect(0, 0, S, S);

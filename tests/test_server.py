@@ -169,3 +169,33 @@ def test_after_fallback_echoes_only_text_before_the_hand_over():
     assert [b.type for b in finished] == ["thinking", "tool_use"]
     plain = [NS(type="thinking"), NS(type="tool_use")]
     assert brain.after_fallback(plain) == (plain, plain)
+
+
+def test_scheme_and_host_are_kept_or_defaulted():
+    slug, h = make(content=dict(CONTENT, theme="noir", avatar="ava", accent=""))
+    c = store.bot_content(store.get_bot(slug))
+    assert c["theme"] == "noir" and c["avatar"] == "ava" and c["accent"] == ""
+    C.put(f"/api/bots/{slug}", json={"type": "webinar", "bot": dict(CONTENT, theme="hotpink", avatar="../x", accent="red")}, headers=h)
+    c = store.bot_content(store.get_bot(slug))
+    assert c["theme"] == "midnight" and c["avatar"] == "maya" and c["accent"] == ""
+
+
+def test_page_shows_the_chosen_host(monkeypatch, tmp_path):
+    maya = config.DEFAULT_AVATAR.read_text()
+    ava = json.dumps(dict(json.loads(maya), size=256))                       # a second face, told apart by its size
+    (tmp_path / "ava.json").write_text(ava)
+    (tmp_path / "index.json").write_text(json.dumps([{"id": "ava", "name": "Ava", "thumb": ""}]))
+    monkeypatch.setattr(config, "AVATAR_LIBRARY", tmp_path)
+    size = lambda html: json.loads(html.split('id="avatarData">')[1].split("</script>")[0])["size"]
+    slug, h = make(content=dict(CONTENT, avatar="ava"))
+    assert size(C.get(f"/b/{slug}").text) == 256
+    C.put(f"/api/bots/{slug}", json={"type": "webinar", "bot": dict(CONTENT, avatar="gone")}, headers=h)
+    assert size(C.get(f"/b/{slug}").text) == 512                             # unknown host: the default face
+    assert C.get("/api/avatars").json()[0]["name"] == "Ava"
+    assert C.get("/avatars/ava.json").json()["size"] == 256
+    assert C.get("/avatars/nope.json").status_code == 404
+
+
+def test_new_bot_page_opens_before_any_content_is_saved():
+    r = C.post("/api/bots", json={"type": "course"}).json()
+    assert C.get(f"/b/{r['slug']}").status_code == 200

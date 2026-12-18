@@ -70,13 +70,17 @@ function renderStats() {
 
 // ---------- brand ------------------------------------------------------------------
 function initials() { return (bot.logo || bot.business.split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "A").toUpperCase(); }
+function scheme() { return SCHEMES.find(x => x.id === bot.theme) || SCHEMES[0]; }
 function applyBrand() {
-  const a = /^#[0-9a-f]{6}$/i.test(bot.accent || "") ? bot.accent : SAMPLE.accent;
+  const sc = scheme();
+  document.documentElement.dataset.scheme = sc.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", sc.bg);
+  const a = /^#[0-9a-f]{6}$/i.test(bot.accent || "") ? bot.accent : sc.accent;     // no accent of their own: the scheme's
   document.documentElement.style.setProperty("--accent", a);
   const [r, g, b] = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
   document.documentElement.style.setProperty("--accent-ink", (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#0b0f1f" : "#ffffff");
   $("logo").textContent = initials(); $("brandName").textContent = bot.business;
-  $("accent").value = a; $("logoTxt").value = initials();
+  $("accent").value = a; $("logoTxt").value = initials(); $("scheme").value = sc.id;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${a}"/><text x="32" y="42" font-family="Arial" font-weight="700" font-size="26" text-anchor="middle" fill="#fff">${initials().replace(/[<&]/g, "")}</text></svg>`;
   $("favicon").href = "data:image/svg+xml," + encodeURIComponent(svg);
 }
@@ -705,8 +709,23 @@ if (SRV && OWNER) {
     const r = await fetch(`/api/bots/${SRV.slug}/portrait`, { method: "POST", headers: { Authorization: `Bearer ${OWNER}`, "X-Portrait-Consent": "yes", "Content-Type": f.type || "image/jpeg" }, body: f });
     const j = await r.json().catch(() => ({}));
     msg.textContent = r.ok ? "Done. Reloading with the new face…" : j.detail || "That didn't work.";
-    if (r.ok) setTimeout(() => location.reload(), 800);
+    if (r.ok) { bot.avatar = "own"; persist(); setTimeout(() => location.reload(), 1500); }
   };
+  // Host picker: a face from the library (tools/add_avatar.py), or the owner's own uploaded photo.
+  api("/api/avatars").then(r => r.ok ? r.json() : []).then(list => {
+    if (!Array.isArray(list) || !list.length) return;
+    const sel = $("hostPick"); $("hostField").hidden = false;
+    const opts = list.map(h => [h.id, h.name]);
+    if (bot.avatar === "own") opts.unshift(["own", "My uploaded photo"]);
+    sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+    sel.value = opts.some(([v]) => v === bot.avatar) ? bot.avatar : opts[0][0];
+    sel.onchange = async () => {
+      const id = sel.value;
+      if (id === "own") { bot.avatar = "own"; persist(); setTimeout(() => location.reload(), 900); return; }
+      const r = await fetch(`/avatars/${encodeURIComponent(id)}.json`);
+      if (r.ok && setAvatar(await r.json())) { bot.avatar = id; persist(); }
+    };
+  });
   $("leadsBtn").onclick = async () => {
     const r = await api(`/api/bots/${SRV.slug}/leads.csv`); if (!r.ok) return;
     const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `leads-${SRV.slug}.csv`;
@@ -727,6 +746,8 @@ $("hostBtn").onclick = openHost; $("hostClose").onclick = closeHost; $("scrim").
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hostDrawer").hidden) closeHost(); });
 document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { type = b.dataset.type; persist(); ended = false; resetView(); renderStats(); renderRecInfo(); });
 $("accent").oninput = () => { bot.accent = $("accent").value; persist(); applyBrand(); };
+$("scheme").replaceChildren(...SCHEMES.map(x => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; return o; }));
+$("scheme").onchange = () => { bot.theme = $("scheme").value; bot.accent = ""; persist(); applyBrand(); renderSlide(curSlide); };
 $("logoTxt").oninput = () => { bot.logo = $("logoTxt").value.trim().slice(0, 2); persist(); applyBrand(); renderSlide(curSlide); };
 function renderRecInfo() {
   const all = scriptLines(), have = all.filter(x => recordedUrl(x)).length;
@@ -987,6 +1008,7 @@ if (PREVIEW) {
     if (!d || d.bb !== "preview" || !d.bot || typeof d.bot !== "object") return;
     if (TYPES.includes(d.type)) type = d.type;
     bot = Object.assign({}, SAMPLE, d.bot);
+    if (d.avatar) setAvatar(d.avatar);                  // the host picked in the builder
     resetView(); consoleMicHint();
   });
   // The mic: only the console may start it (browsers allow it only from a click on that page),

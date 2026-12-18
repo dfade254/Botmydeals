@@ -8,6 +8,8 @@ import re
 
 TYPES = ("webinar", "course", "sales")
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+SCHEMES = ("midnight", "daylight", "forest", "noir", "blush", "studio", "ocean")   # CSS in web_demo/parts/head.html
+_AVATAR = re.compile(r"^(own|[a-z0-9][a-z0-9-]{0,30})$")       # "own": the owner's uploaded photo; else a library host
 
 
 def _s(v, n: int) -> str:
@@ -24,7 +26,9 @@ def clean(raw: dict) -> dict:
         "business": _s(raw.get("business"), 80) or "Your business",
         "about": _s(raw.get("about"), 2000), "offer": _s(raw.get("offer"), 2000),
         "guarantee": _s(raw.get("guarantee"), 120), "booking": "", "checkout": "",
-        "accent": raw.get("accent") if _HEX.match(str(raw.get("accent") or "")) else "#7c8cff",
+        "accent": raw.get("accent") if _HEX.match(str(raw.get("accent") or "")) else "",   # "": the scheme's own
+        "theme": raw.get("theme") if raw.get("theme") in SCHEMES else "midnight",
+        "avatar": raw.get("avatar") if _AVATAR.match(str(raw.get("avatar") or "")) else "maya",
         "logo": _s(raw.get("logo"), 2),
         "includes": [_s(x, 120) for x in (raw.get("includes") or [])[:8] if _s(x, 120)],
         "faq": [{"q": _s(x.get("q"), 200), "a": _s(x.get("a"), 600)} for x in (raw.get("faq") or [])[:30]

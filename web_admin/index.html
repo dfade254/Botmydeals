@@ -105,6 +105,17 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .swatches button{width:36px;height:36px;border-radius:50%;border:3px solid var(--bg);outline:2px solid var(--line);cursor:pointer}
 .swatches button[aria-pressed=true]{outline:3px solid var(--ink)}
+.schemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.schemes button{border:1.5px solid var(--line);border-radius:14px;padding:8px;background:var(--bg);cursor:pointer;text-align:left;font:600 13px var(--font, inherit);color:var(--ink)}
+.schemes button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.mini{display:block;height:64px;border-radius:9px;padding:8px;margin-bottom:7px;position:relative;overflow:hidden}
+.mini i{display:block;height:6px;border-radius:3px;margin-bottom:5px}
+.mini em{position:absolute;right:8px;top:8px;width:30px;height:38px;border-radius:6px}
+.mini u{position:absolute;left:8px;bottom:8px;width:44px;height:11px;border-radius:6px}
+.hosts{display:flex;gap:12px;flex-wrap:wrap}
+.hosts button{border:1.5px solid var(--line);border-radius:14px;padding:8px;background:var(--bg);cursor:pointer;width:104px;font:600 13px inherit;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px}
+.hosts button[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
+.hosts img,.hosts .ph{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:26px;color:var(--mute)}
 .navrow{display:flex;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
 .check{list-style:none;padding:0;margin:0}
 .check li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -279,6 +290,23 @@ const PER_Q = AI_ANSWER + AI_VOICE + MIC;
 
 // ---------- sample bots ----------
 const TYPES = { webinar: ["Webinar", "She presents slides and checks in after each one."], course: ["Course", "Lessons the visitor works through at their own pace."], sales: ["Sales page", "A host who answers questions and guides to checkout."] };
+// Colour schemes for the bot page (the page's head.html has the full CSS for each).
+const SCHEMES = [
+  { id: "midnight", name: "Midnight", bg: "#0b0f14", s1: "#171f2a", ink: "#eef2f7", accent: "#7c8cff", paper: "#f7f5f0" },
+  { id: "daylight", name: "Daylight", bg: "#f7f6f2", s1: "#ffffff", ink: "#14181f", accent: "#2f5bea", paper: "#ffffff" },
+  { id: "forest", name: "Forest", bg: "#0c1511", s1: "#17261f", ink: "#edf5ef", accent: "#4fd1a1", paper: "#f3f0e6" },
+  { id: "noir", name: "Noir & gold", bg: "#0a0a0a", s1: "#1a1a1a", ink: "#f5efe3", accent: "#d4a64a", paper: "#f8f4ea" },
+  { id: "blush", name: "Blush", bg: "#fff5f0", s1: "#ffffff", ink: "#2b1712", accent: "#e2553a", paper: "#ffffff" },
+  { id: "studio", name: "Studio", bg: "#f2f4f7", s1: "#ffffff", ink: "#0f172a", accent: "#0f766e", paper: "#ffffff" },
+  { id: "ocean", name: "Ocean", bg: "#06141f", s1: "#102637", ink: "#e8f4fb", accent: "#38bdf8", paper: "#f2f7fa" }];
+const schemeOf = o => SCHEMES.find(x => x.id === o.theme) || SCHEMES[0];
+// Host library: avatars/index.json (tools/add_avatar.py adds hosts). Faces load on demand.
+let HOSTS = [{ id: "maya", name: "Maya", thumb: "" }];
+const avatarCache = {};
+fetch("avatars/index.json").then(r => r.ok ? r.json() : null).then(l => { if (Array.isArray(l) && l.length) { HOSTS = l; if (location.hash === "#build") renderStep(); } }).catch(() => {});
+function loadAvatar(id) {
+  return avatarCache[id] ||= fetch(`avatars/${encodeURIComponent(id)}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+}
 const ACCENTS = ["#7c8cff", "#0a5cff", "#e6261f", "#00a05a", "#ffb400", "#d946ef", "#0f766e", "#111318"];
 const STEPS = [["Why work comes in waves", "Most freelancers rely on referrals. Referrals arrive in bursts, so income swings from busy to empty. The fix is a small system you run every week, busy or not."],
   ["The three channels", "Pick one outbound channel, one content channel and one partner channel. Outbound brings work this month, content brings work next quarter, partners bring the biggest projects."],
@@ -291,13 +319,13 @@ const FAQ = [["How much time does it take each week?", "About three hours: one l
 const base = { name: "Maya", business: "Northwind Coaching", about: "Northwind Coaching helps freelance designers get steady clients. The founder ran a design studio for ten years. The program is online and works in any time zone.",
   offer: "The Steady Clients program is six weeks and costs 499 dollars. It includes weekly live group calls, outreach templates, a private community and a 30-day money-back guarantee.",
   checkout: "https://example.com/checkout", includes: ["Six weeks of guided, step-by-step work", "Weekly live group coaching calls", "Ready-to-send outreach templates", "A private community of working designers"],
-  guarantee: "30-day money-back guarantee", booking: "", accent: "#7c8cff", logo: "", testimonials: [] };
+  guarantee: "30-day money-back guarantee", booking: "", accent: "", theme: "midnight", avatar: "maya", logo: "", testimonials: [] };
 const SAMPLE_BOTS = [
   { id: "steady-clients", status: "live", type: "webinar", rec: "all", portrait: "Maya (uploaded)",
     bot: { ...base, title: "Get Steady Clients", tagline: "A simple weekly system that turns feast-or-famine freelancing into a steady stream of projects you actually want.", cta: "Join Steady Clients – $499", faq: FAQ, steps: STEPS },
     st: { visits: 742, done: 0.58, scripted: 3120, ai: 1180, leads: 64 } },
   { id: "pricing-course", status: "live", type: "course", rec: [], portrait: "Maya (uploaded)",
-    bot: { ...base, title: "Pricing That Sticks", tagline: "Four short lessons on quoting by project and getting clients to say yes to the middle option.", cta: "Get the full course – $149", accent: "#0f766e",
+    bot: { ...base, title: "Pricing That Sticks", tagline: "Four short lessons on quoting by project and getting clients to say yes to the middle option.", cta: "Get the full course – $149", accent: "", theme: "studio",
       offer: "The full Pricing That Sticks course is 149 dollars and adds worksheets, quote templates and a pricing review call.", faq: FAQ.slice(0, 3),
       steps: [{ title: "Hours are a trap", body: "Hourly pricing punishes you for getting faster. Clients also can't compare hours, so they compare your rate instead." },
         { title: "[points] Price the outcome", body: "Ask what the project is worth to the client. Anchor to that value. Write the outcome in their words." },
@@ -305,7 +333,7 @@ const SAMPLE_BOTS = [
         { title: "[statement] Say the number, then stop", body: "State the price once and wait. Silence is where clients decide." }] },
     st: { visits: 402, done: 0.71, scripted: 1650, ai: 410, leads: 38 } },
   { id: "studio-kit", status: "draft", type: "sales", rec: [], portrait: "",
-    bot: { ...base, name: "Sam", title: "Studio Starter Kit", tagline: "Contracts, proposals and onboarding emails for new design studios, ready to use today.", cta: "Get the kit – $79", accent: "#e6261f",
+    bot: { ...base, name: "Sam", title: "Studio Starter Kit", tagline: "Contracts, proposals and onboarding emails for new design studios, ready to use today.", cta: "Get the kit – $79", accent: "", theme: "blush",
       offer: "The Studio Starter Kit is 79 dollars. It includes a client contract, a proposal template, five onboarding emails and lifetime updates.",
       includes: ["Client contract you can edit", "Proposal template", "Five onboarding emails", "Lifetime updates"], guarantee: "14-day refund", checkout: "", faq: FAQ.slice(2, 3), steps: [] },
     st: { visits: 0, done: 0, scripted: 0, ai: 0, leads: 0 } }];
@@ -520,8 +548,11 @@ function renderStep() {
   if (s.k === "brand") {
     h += `<div class="two">${field("f-business", "Business name", o.business, { k: "business" })}${field("f-name", "Host's name", o.name, { k: "name", hint: "Visitors are told she's an AI host." })}</div>`;
     h += field("f-title", "Title", o.title, { k: "title", ph: "Get Steady Clients" }) + field("f-tagline", "One-line promise", o.tagline, { k: "tagline", area: 1, rows: 2 });
-    h += `<div class="f"><label>Accent colour</label><div class="swatches">${ACCENTS.map(c => `<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${o.accent === c}" style="background:${c}"></button>`).join("")}<input id="f-accent" data-k="accent" value="${esc(o.accent)}" style="width:120px" aria-label="Custom hex colour"></div></div>`;
-    h += `<div class="f"><label for="f-photo">Host portrait</label><input id="f-photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">${b.portrait ? `Current: ${esc(b.portrait)}. ` : ""}A clear, front-facing photo. Your server turns it into the talking face; this preview keeps the sample face.</p>
+    const sc = schemeOf(o);
+    h += `<div class="f"><label>Host</label><div class="hosts">${HOSTS.map(x => `<button data-host="${esc(x.id)}" aria-pressed="${(o.avatar || "maya") === x.id}">${x.thumb ? `<img src="${esc(x.thumb)}" alt="">` : `<span class="ph">${esc(x.name[0] || "?")}</span>`}${esc(x.name)}</button>`).join("")}${b.portrait ? `<button data-host="own" aria-pressed="${o.avatar === "own"}"><span class="ph">📷</span>Own photo</button>` : ""}</div><p class="hint">${o.avatar === "own" ? "Your server builds the face from your uploaded photo; this preview keeps the current face." : "Changes the face in the preview straight away."}</p></div>`;
+    h += `<div class="f"><label>Colour scheme</label><div class="schemes">${SCHEMES.map(x => `<button data-scheme="${x.id}" aria-pressed="${sc.id === x.id}"><span class="mini" style="background:${x.bg}"><i style="background:${x.ink};width:60%;opacity:.9"></i><i style="background:${x.ink};width:42%;opacity:.45"></i><em style="background:${x.s1};box-shadow:inset 0 0 0 1px ${x.ink}22"></em><u style="background:${x.accent}"></u></span>${esc(x.name)}</button>`).join("")}</div><p class="hint">Repaints the whole page: background, panels, text, slides and headings.</p></div>`;
+    h += `<div class="f"><label>Accent colour</label><div class="swatches"><button data-accent="" aria-label="Scheme's own accent" title="Scheme's own accent" aria-pressed="${!o.accent}" style="background:${sc.accent};font:700 11px inherit;color:#fff">✓</button>${ACCENTS.map(c => `<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${o.accent === c}" style="background:${c}"></button>`).join("")}<input id="f-accent" data-k="accent" value="${esc(o.accent || "")}" placeholder="${sc.accent}" style="width:120px" aria-label="Custom hex colour"></div><p class="hint">Buttons, highlights and the logo. The first swatch follows the scheme.</p></div>`;
+    h += `<div class="f"><label for="f-photo">Upload your own host photo</label><input id="f-photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="hint">${b.portrait ? `Current: ${esc(b.portrait)}. ` : ""}A clear, front-facing photo. Your server turns it into the talking face.</p>
       <label style="display:flex;gap:8px;font-weight:400;margin-top:8px"><input type="checkbox" id="f-consent" style="width:auto"> I have permission to use this person's likeness.</label><img id="f-thumb" alt="" hidden style="margin-top:10px;width:96px;height:96px;object-fit:cover;border-radius:50%"></div>`;
   }
   if (s.k === "content") {
@@ -568,7 +599,7 @@ function renderStep() {
       [/^https:\/\//.test(o.checkout || ""), "Checkout link that starts with https://", "Offer", 3],
       [(o.faq || []).filter(f => f.q && f.a).length >= 3, "Three or more FAQ answers (saves Claude calls)", "FAQ", 4],
       [recDone(b), "Every line recorded (free playback)", "Voice", 5],
-      [!!b.portrait, "Host portrait uploaded (optional, else the sample face)", "Brand & host", 1]];
+      [true, `Host: ${o.avatar === "own" ? "your uploaded photo" : (HOSTS.find(x => x.id === (o.avatar || "maya")) || HOSTS[0]).name} · ${schemeOf(o).name} colours`, "Brand & host", 1]];
     h += `<ul class="check">${checks.map(([ok, t, w, i]) => `<li class="${ok ? "" : "no"}"><div>${esc(t)}${ok ? "" : `<small><a href="#build" data-goto="${i}">Fix in ${esc(w)}</a></small>`}</div></li>`).join("")}</ul>`;
     const must = checks.slice(0, 3).every(c => c[0]);
     h += `<div class="f" style="margin-top:20px"><label for="vlink">Visitor link</label><div class="copyrow"><input id="vlink" readonly value="https://your-domain.com/b/${esc(b.id)}"><button class="btn" id="copyV">Copy</button></div><p class="hint">Share this one. Visitors never see the host tools.</p></div>`;
@@ -600,14 +631,16 @@ function wireStep() {
     if (t.id === "f-photo" && t.files[0]) {
       if (!$("f-consent").checked) { toast("Tick the permission box first"); t.value = ""; return; }
       const f = t.files[0], r = new FileReader(); r.onload = () => { $("f-thumb").src = r.result; $("f-thumb").hidden = false; }; r.readAsDataURL(f);
-      snapshot(); b.portrait = f.name.slice(0, 60); save(); toast("Portrait added. Your server builds the face from it.");
+      snapshot(); b.portrait = f.name.slice(0, 60); o.avatar = "own"; edited(true); toast("Portrait added. Your server builds the face from it.");
     }
     if (t.dataset.k === "checkout") renderStep();
   };
   F.onclick = e => {
     const t = e.target.closest("button,[data-goto]"); if (!t) return;
     if (t.dataset.type) { snapshot(); b.type = t.dataset.type; if (b.type !== "sales" && !o.steps.length) o.steps.push({ title: "", body: "" }); edited(true); }
-    if (t.dataset.accent) { snapshot(); o.accent = t.dataset.accent; edited(true); }
+    if (t.dataset.accent !== undefined) { snapshot(); o.accent = t.dataset.accent; edited(true); }
+    if (t.dataset.scheme) { snapshot(); o.theme = t.dataset.scheme; o.accent = ""; edited(true); }
+    if (t.dataset.host) { snapshot(); o.avatar = t.dataset.host; edited(true); }
     if (t.dataset.add) { snapshot(); const k = t.dataset.add; (o[k] ||= []).push(k === "steps" ? { title: "", body: "" } : k === "faq" ? { q: "", a: "" } : ""); edited(true); }
     if (t.dataset.rm) { snapshot(); const [k, i] = t.dataset.rm.split(","); o[k].splice(+i, 1); edited(true); }
     if (t.dataset.mv) { snapshot(); const [i, d] = t.dataset.mv.split(",").map(Number), a = o.steps; [a[i], a[i + d]] = [a[i + d], a[i]]; edited(true); }
@@ -629,10 +662,12 @@ $("undo").onclick = () => { const s = undoStack.pop(); if (!s) return; const b =
 addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey && location.hash === "#build" && !e.target.closest("input,textarea")) { e.preventDefault(); $("undo").click(); } });
 
 // ---------- live preview ----------
-let pvReady = false, pvTimer = null;
+let pvReady = false, pvTimer = null, pvAvatar = "maya";   // the face the preview page shows now
 function cleanBot(b) {
   const o = structuredClone(b.bot);
-  if (!/^#[0-9a-f]{6}$/i.test(o.accent || "")) o.accent = "#7c8cff";
+  if (!/^#[0-9a-f]{6}$/i.test(o.accent || "")) o.accent = "";      // "": the scheme's accent
+  if (!SCHEMES.some(x => x.id === o.theme)) o.theme = "midnight";
+  if (!/^(own|[a-z0-9][a-z0-9-]{0,30})$/.test(o.avatar || "")) o.avatar = "maya";
   if (!/^https:\/\//.test(o.checkout || "")) o.checkout = "";
   o.name ||= "Maya"; o.business ||= "Your business"; o.title ||= "Untitled bot";
   o.steps = (o.steps || []).filter(s => s.title || s.body).map(s => ({ title: s.title || "Untitled", body: s.body || "" }));
@@ -641,11 +676,19 @@ function cleanBot(b) {
 }
 function sendPreview(now) {
   clearTimeout(pvTimer);
-  pvTimer = setTimeout(() => { if (pvReady) $("pv").contentWindow.postMessage({ bb: "preview", type: cur().type, bot: cleanBot(cur()) }, "*"); }, now ? 0 : 450);
+  pvTimer = setTimeout(async () => {
+    if (!pvReady) return;
+    const bot = cleanBot(cur()), msg = { bb: "preview", type: cur().type, bot };
+    if (bot.avatar !== pvAvatar && bot.avatar !== "own") {          // send a face only when the host changes
+      const a = await loadAvatar(bot.avatar);
+      if (a) { msg.avatar = a; pvAvatar = bot.avatar; }
+    }
+    $("pv").contentWindow.postMessage(msg, "*");
+  }, now ? 0 : 450);
 }
 addEventListener("message", e => {
   if (e.source !== $("pv").contentWindow) return;
-  if (e.data?.bb === "ready") { pvReady = true; sendPreview(true); if (dict) $("pv").contentWindow.postMessage({ bb: "micOK" }, "*"); }
+  if (e.data?.bb === "ready") { pvReady = true; pvAvatar = "maya"; sendPreview(true); if (dict) $("pv").contentWindow.postMessage({ bb: "micOK" }, "*"); }
   if (e.data?.bb === "notStarted") { if (dict) dict.stop().catch(() => {}); heard = ""; toast("Press play in the preview first, then Talk"); }
 });
 

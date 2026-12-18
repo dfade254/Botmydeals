@@ -155,6 +155,7 @@
   <h4>Content</h4>
   <button class="btn" id="editBtn" style="width:100%">Edit what Maya knows, slides and offer…</button>
   <h4>Brand</h4>
+  <div class="field"><label for="scheme">Colour scheme</label><select id="scheme"></select></div>
   <div class="field"><label for="accent">Accent colour</label><input type="color" id="accent" value="#7c8cff"></div>
   <div class="field"><label for="logoTxt">Logo letters</label><input type="text" id="logoTxt" maxlength="2"></div>
   <h4>Analytics <small id="statsScope">· this browser only</small></h4>
@@ -167,6 +168,7 @@
     <p class="diag" id="spendInfo"></p>
     <button class="btn quiet" id="leadsBtn" style="margin-top:8px">Download emails (CSV)</button>
     <h4>Host's face</h4>
+    <div class="field" id="hostField" hidden><label for="hostPick">Host</label><select id="hostPick"></select></div>
     <div class="field"><label for="portraitFile">Front-facing head-and-shoulders photo</label><input type="file" id="portraitFile" accept="image/jpeg,image/png"></div>
     <label class="diag" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="portraitOk"> This is me, or I have the person's permission to use their likeness as an AI host.</label>
     <button class="btn quiet" id="portraitBtn" style="margin-top:8px">Use this photo</button>

@@ -7,17 +7,33 @@
 <meta name="claude:search" content="A live demo of a talking AI avatar host for a business: a lip-synced portrait that presents a webinar, teaches a course or answers sales questions by voice or text, with slides, captions, an offer card and host analytics.">
 <link rel="icon" id="favicon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
 /* ---------- tokens ---------- */
 :root{color-scheme:dark;
-  --bg:#0b0f14;--s1:#11171f;--s2:#171f2a;--s3:#1e2834;--line:#263142;--ink:#eef2f7;--mut:#98a4b4;--dim:#6b7788;
+  --bg:#0b0f14;--s1:#11171f;--s2:#171f2a;--s3:#1e2834;--line:#263142;--line2:#3a4a63;--ink:#eef2f7;--mut:#98a4b4;--dim:#6b7788;
   --accent:#7c8cff;--accent-ink:#0b0f1f;
   --buy:#16a34a;--buy-h:#15803d;--buy-ink:#fff;
   --paper:#f7f5f0;--paper-ink:#151a22;--paper-mut:#5b6472;
   --r-s:10px;--r:16px;--r-l:24px;
   --display:Fraunces,Georgia,"Times New Roman",serif;--body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.9,.3,1.25)}
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.9,.3,1.25);
+  --ok-ink:#4ade80;--live-ink:#ffd6d6}
+/* ---------- colour schemes: the owner picks one; it repaints the whole page ---------- */
+html[data-scheme=daylight]{color-scheme:light;--bg:#f7f6f2;--s1:#ffffff;--s2:#f0eee8;--s3:#e7e4dc;--line:#e0dcd2;--line2:#c9c3b5;
+  --ink:#14181f;--mut:#555d6b;--dim:#7c8492;--accent:#2f5bea;--paper:#ffffff;--paper-ink:#14181f;--paper-mut:#5b6472;--ok-ink:#15803d;--live-ink:#b91c1c}
+html[data-scheme=forest]{--bg:#0c1511;--s1:#111d17;--s2:#17261f;--s3:#1e3128;--line:#25392f;--line2:#35503f;--ink:#edf5ef;--mut:#9db2a5;--dim:#6f8679;
+  --accent:#4fd1a1;--paper:#f3f0e6;--paper-ink:#16211b;--paper-mut:#5a6a60;--display:"DM Serif Display",Georgia,serif}
+html[data-scheme=noir]{--bg:#0a0a0a;--s1:#121212;--s2:#1a1a1a;--s3:#232323;--line:#2c2a26;--line2:#45413a;--ink:#f5efe3;--mut:#b2a993;--dim:#7d7667;
+  --accent:#d4a64a;--paper:#f8f4ea;--paper-ink:#17140f;--paper-mut:#655d4d;--display:"Playfair Display",Georgia,serif}
+html[data-scheme=blush]{color-scheme:light;--bg:#fff5f0;--s1:#ffffff;--s2:#fdebe3;--s3:#f8ddd2;--line:#f1d5c9;--line2:#e2b7a7;
+  --ink:#2b1712;--mut:#6f5049;--dim:#977870;--accent:#e2553a;--paper:#ffffff;--paper-ink:#2b1712;--paper-mut:#7a5a52;
+  --display:"Playfair Display",Georgia,serif;--ok-ink:#15803d;--live-ink:#b91c1c}
+html[data-scheme=studio]{color-scheme:light;--bg:#f2f4f7;--s1:#ffffff;--s2:#e9edf2;--s3:#dde3ea;--line:#d6dde6;--line2:#b8c3d1;
+  --ink:#0f172a;--mut:#475569;--dim:#64748b;--accent:#0f766e;--paper:#ffffff;--paper-ink:#0f172a;--paper-mut:#475569;
+  --display:"Space Grotesk",Inter,system-ui,sans-serif;--ok-ink:#15803d;--live-ink:#b91c1c}
+html[data-scheme=ocean]{--bg:#06141f;--s1:#0b1d2b;--s2:#102637;--s3:#163245;--line:#1d3a50;--line2:#2b5270;--ink:#e8f4fb;--mut:#93b1c4;--dim:#66859a;
+  --accent:#38bdf8;--paper:#f2f7fa;--paper-ink:#0b1d2b;--paper-mut:#4f6676;--display:"Space Grotesk",Inter,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -33,7 +49,7 @@ svg{flex:none}
 
 /* ---------- buttons: one shape, three styles ---------- */
 .btn{font:600 15px/1.2 var(--body);display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 18px;border-radius:var(--r);border:1px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;text-decoration:none;text-align:center;transition:background .15s,border-color .15s,transform .15s var(--ease)}
-.btn:hover{background:var(--s3);border-color:#33415a}
+.btn:hover{background:var(--s3);border-color:var(--line2)}
 .btn:active{transform:scale(.98)}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -49,14 +65,14 @@ svg{flex:none}
 .link:hover{color:var(--ink)}
 
 /* ---------- header ---------- */
-.bar{position:sticky;top:0;z-index:30;background:rgba(11,15,20,.82);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(38,49,66,.6)}
+.bar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .bar .wrap{display:flex;align-items:center;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;min-width:0}
 .brand #brandName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .livepill,.bar-r{flex:none;white-space:nowrap}
 .logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font:700 14px var(--body)}
 .bar-r{margin-left:auto;display:flex;align-items:center;gap:10px}
-.livepill{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--body);color:#ffd6d6;background:rgba(220,38,38,.14);border:1px solid rgba(248,113,113,.35);padding:5px 11px;border-radius:999px;font-variant-numeric:tabular-nums}
+.livepill{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--body);color:var(--live-ink);background:rgba(220,38,38,.14);border:1px solid rgba(248,113,113,.35);padding:5px 11px;border-radius:999px;font-variant-numeric:tabular-nums}
 .livepill i{width:8px;height:8px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 0 rgba(244,63,94,.6);animation:pulse 1.8s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 7px rgba(244,63,94,0)}100%{box-shadow:0 0 0 0 rgba(244,63,94,0)}}
 #soundSlot{display:inline-block;min-width:36px;height:32px}
@@ -97,7 +113,7 @@ svg{flex:none}
 .learn h3{font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
 .learn ol{list-style:none;margin:0 0 32px;padding:0;display:grid;gap:8px}
 .learn button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:var(--r);background:var(--s1);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
-.learn button:hover{border-color:#3a4a63;background:var(--s2)}
+.learn button:hover{border-color:var(--line2);background:var(--s2)}
 .learn button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .learn button[aria-current=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--s1))}
 .learn .n{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font:700 13px var(--body);background:var(--s3);color:var(--mut)}
@@ -184,12 +200,12 @@ body.fmt-sales .salesPanel{display:block}
 .chapters button::before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;border-radius:4px;background:var(--s3);transition:background .3s}
 .chapters button.done::before{background:color-mix(in srgb,var(--accent) 55%,var(--s3))}
 .chapters button.cur::before{background:var(--accent)}
-.chapters button:hover::before{background:#3d4b62}
+.chapters button:hover::before{background:var(--line2)}
 .chapters button.cur:hover::before{background:var(--accent)}
 .end .short{display:none}
 @media(max-width:520px){.end .full{display:none}.end .short{display:inline}}
 .count{font:600 13px var(--body);color:var(--mut);font-variant-numeric:tabular-nums;padding:0 6px;white-space:nowrap}
-.tog[aria-pressed=true]{background:var(--s3);color:var(--ink);border-color:#3a4a63}
+.tog[aria-pressed=true]{background:var(--s3);color:var(--ink);border-color:var(--line2)}
 .cc{font:800 12px var(--body);letter-spacing:.02em;border:1.6px solid currentColor;border-radius:4px;padding:1px 4px}
 @media(max-width:520px){.controls{gap:2px;padding:6px}.chapters{padding:0 4px}.count{display:none}}
 
@@ -230,7 +246,7 @@ body.fmt-sales .tabpane{height:min(52vh,520px)}
 .salesPanel .lede{margin-bottom:22px}
 .incl{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
 .incl li{display:flex;gap:10px;align-items:flex-start}
-.incl li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--buy) 22%,transparent);color:#4ade80;margin-top:2px}
+.incl li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--buy) 22%,transparent);color:var(--ok-ink);margin-top:2px}
 .guar{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:14px;margin-top:12px}
 
 /* ---------- end screen ---------- */
@@ -276,7 +292,7 @@ body.fmt-sales .tabpane{height:min(52vh,520px)}
   .offer h3{font-size:22px}
 }
 @keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
-.dock{position:fixed;z-index:35;left:0;right:0;bottom:0;background:rgba(11,15,20,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));animation:dockIn .5s var(--ease)}
+.dock{position:fixed;z-index:35;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));animation:dockIn .5s var(--ease)}
 @keyframes dockIn{from{transform:translateY(100%)}to{transform:none}}
 .dock .wrap{display:flex;align-items:center;gap:12px}
 .dock .what{flex:1;display:flex;flex-direction:column;line-height:1.3}
@@ -307,6 +323,7 @@ footer .link{margin-left:auto;font-size:13px}
 .field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px}
 .field input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
 .field input[type=text]{width:70px;font:600 15px var(--body);text-align:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px}
+.field select{font:600 14px var(--body);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .kpi{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-s);padding:10px}
 .kpi b{display:block;font:700 22px var(--body);font-variant-numeric:tabular-nums}
@@ -495,6 +512,7 @@ dialog textarea{min-height:90px;resize:vertical}
   <h4>Content</h4>
   <button class="btn" id="editBtn" style="width:100%">Edit what Maya knows, slides and offer…</button>
   <h4>Brand</h4>
+  <div class="field"><label for="scheme">Colour scheme</label><select id="scheme"></select></div>
   <div class="field"><label for="accent">Accent colour</label><input type="color" id="accent" value="#7c8cff"></div>
   <div class="field"><label for="logoTxt">Logo letters</label><input type="text" id="logoTxt" maxlength="2"></div>
   <h4>Analytics <small id="statsScope">· this browser only</small></h4>
@@ -507,6 +525,7 @@ dialog textarea{min-height:90px;resize:vertical}
     <p class="diag" id="spendInfo"></p>
     <button class="btn quiet" id="leadsBtn" style="margin-top:8px">Download emails (CSV)</button>
     <h4>Host's face</h4>
+    <div class="field" id="hostField" hidden><label for="hostPick">Host</label><select id="hostPick"></select></div>
     <div class="field"><label for="portraitFile">Front-facing head-and-shoulders photo</label><input type="file" id="portraitFile" accept="image/jpeg,image/png"></div>
     <label class="diag" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="portraitOk"> This is me, or I have the person's permission to use their likeness as an AI host.</label>
     <button class="btn quiet" id="portraitBtn" style="margin-top:8px">Use this photo</button>
@@ -553,9 +572,20 @@ dialog textarea{min-height:90px;resize:vertical}
 <script>
 {
 const $ = id => document.getElementById(id);
-const A = JSON.parse($("avatarData").textContent);
-const S = A.size, N = A.points.length / 2;
-const P = A.points, F = A.fields;
+// The host's face. setAvatar() swaps it at runtime (the builder's host picker), so these are let.
+let A = JSON.parse($("avatarData").textContent);
+let S = A.size, N = A.points.length / 2;
+let P = A.points, F = A.fields;
+
+// ---------- colour schemes (the CSS for each is in head.html) ----------------
+const SCHEMES = [
+  { id: "midnight", name: "Midnight", bg: "#0b0f14", accent: "#7c8cff" },
+  { id: "daylight", name: "Daylight", bg: "#f7f6f2", accent: "#2f5bea" },
+  { id: "forest", name: "Forest", bg: "#0c1511", accent: "#4fd1a1" },
+  { id: "noir", name: "Noir & gold", bg: "#0a0a0a", accent: "#d4a64a" },
+  { id: "blush", name: "Blush", bg: "#fff5f0", accent: "#e2553a" },
+  { id: "studio", name: "Studio", bg: "#f2f4f7", accent: "#0f766e" },
+  { id: "ocean", name: "Ocean", bg: "#06141f", accent: "#38bdf8" }];
 
 // ---------- sample business content -----------------------------------
 const ABOUT = "Northwind Coaching helps freelance designers get steady clients. The founder ran a design studio for ten years. The program is online and works in any time zone.";
@@ -571,7 +601,7 @@ const STEPS = [["Why work comes in waves", "Most freelancers rely on referrals. 
 const SAMPLE = { title: "Get Steady Clients", tagline: "A simple weekly system that turns feast-or-famine freelancing into a steady stream of projects you actually want.",
   cta: "Join Steady Clients – $499", name: "Maya", business: "Northwind Coaching", about: ABOUT, offer: OFFER, faq: FAQ, steps: STEPS, checkout: "https://example.com/checkout",
   includes: ["Six weeks of guided, step-by-step work", "Weekly live group coaching calls", "Ready-to-send outreach templates", "A private community of working designers"],
-  guarantee: "30-day money-back guarantee", booking: "", accent: "#7c8cff", logo: "",
+  guarantee: "30-day money-back guarantee", booking: "", accent: "", logo: "", theme: "midnight", avatar: "maya",
   testimonials: [{ quote: "Sample testimonial: I went from two clients a year to a waiting list. The weekly hour is the habit that changed everything.", name: "Sample client, brand designer" },
     { quote: "Sample testimonial: Pricing in three options felt strange for a week. Now most clients pick the middle one, just like Maya said.", name: "Sample client, web designer" }] };
 // Served by the Bot Builder server: the bot's content, its id and what the server offers
@@ -609,26 +639,42 @@ const fs = `precision mediump float;uniform sampler2D t;varying vec2 uv;void mai
 function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
 const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+const bufs = {};
 function attr(name, data, n) {
-  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  const b = bufs[name] || (bufs[name] = gl.createBuffer()); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
   const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0);
 }
-attr("r", P, 2);
-const f1 = [], f2 = [];
-for (let i = 0; i < N; i++) { f1.push(F.open_dy[i], F.round_dy[i], F.press_dy[i], F.tuck_dy[i]); f2.push(F.width_dx[i], F.blink_dy[i]); }
-attr("f1", f1, 4); attr("f2", f2, 2);
-const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(A.tris), gl.STATIC_DRAW);
+const ib = gl.createBuffer();
 const U = n => gl.getUniformLocation(prog, n);
-gl.uniform1f(U("sz"), S);
-const img = new Image();
-let ready = false;
-img.onload = () => {
-  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  ready = true;
-};
-img.src = A.image;
+const tex = gl.createTexture();
+let ready = false, LIP = A.lip, avatarSeq = 0;
+function okAvatar(a) {
+  return a && typeof a === "object" && Number.isFinite(a.size) && Array.isArray(a.points) && Array.isArray(a.tris) && a.fields &&
+    ["open_dy", "round_dy", "press_dy", "tuck_dy", "width_dx", "blink_dy"].every(k => Array.isArray(a.fields[k]) && a.fields[k].length === a.points.length / 2) &&
+    Array.isArray(a.upperInner) && Array.isArray(a.lowerInner) && Array.isArray(a.lip) && typeof a.image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a.image);
+}
+function setAvatar(a, trusted = false) {
+  if (!trusted && !okAvatar(a)) return false;
+  const my = ++avatarSeq, im = new Image();
+  im.onload = () => {
+    if (my !== avatarSeq) return;                      // a newer pick arrived while this one loaded
+    A = a; S = a.size; N = a.points.length / 2; P = a.points; F = a.fields; LIP = a.lip;
+    $("gl").width = $("ov").width = S; $("gl").height = $("ov").height = S;
+    attr("r", P, 2);
+    const f1 = [], f2 = [];
+    for (let i = 0; i < N; i++) { f1.push(F.open_dy[i], F.round_dy[i], F.press_dy[i], F.tuck_dy[i]); f2.push(F.width_dx[i], F.blink_dy[i]); }
+    attr("f1", f1, 4); attr("f2", f2, 2);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(A.tris), gl.STATIC_DRAW);
+    gl.uniform1f(U("sz"), S);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    ready = true;
+  };
+  im.src = a.image;
+  return true;
+}
+setAvatar(A, true);                                    // the page's own host
 
 // Controls -> vertex positions (same model as the Python engine)
 function controls(m, blink) {
@@ -640,7 +686,6 @@ function point(i, c) {
   return [P[2 * i] + F.width_dx[i] * c.c2[0],
     P[2 * i + 1] + F.open_dy[i] * c.c1[0] + F.round_dy[i] * c.c1[1] + F.press_dy[i] * c.c1[2] + F.tuck_dy[i] * c.c1[3] + F.blink_dy[i] * c.c2[1]];
 }
-const LIP = A.lip;
 const rgb = (k, add, a = 1) => `rgba(${LIP.map(v => Math.round(v * k + add)).join(",")},${a})`;
 function interior(c, teethAmt) {
   ov.clearRect(0, 0, S, S);
@@ -1086,13 +1131,17 @@ function renderStats() {
 
 // ---------- brand ------------------------------------------------------------------
 function initials() { return (bot.logo || bot.business.split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "A").toUpperCase(); }
+function scheme() { return SCHEMES.find(x => x.id === bot.theme) || SCHEMES[0]; }
 function applyBrand() {
-  const a = /^#[0-9a-f]{6}$/i.test(bot.accent || "") ? bot.accent : SAMPLE.accent;
+  const sc = scheme();
+  document.documentElement.dataset.scheme = sc.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", sc.bg);
+  const a = /^#[0-9a-f]{6}$/i.test(bot.accent || "") ? bot.accent : sc.accent;     // no accent of their own: the scheme's
   document.documentElement.style.setProperty("--accent", a);
   const [r, g, b] = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
   document.documentElement.style.setProperty("--accent-ink", (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#0b0f1f" : "#ffffff");
   $("logo").textContent = initials(); $("brandName").textContent = bot.business;
-  $("accent").value = a; $("logoTxt").value = initials();
+  $("accent").value = a; $("logoTxt").value = initials(); $("scheme").value = sc.id;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${a}"/><text x="32" y="42" font-family="Arial" font-weight="700" font-size="26" text-anchor="middle" fill="#fff">${initials().replace(/[<&]/g, "")}</text></svg>`;
   $("favicon").href = "data:image/svg+xml," + encodeURIComponent(svg);
 }
@@ -1721,8 +1770,23 @@ if (SRV && OWNER) {
     const r = await fetch(`/api/bots/${SRV.slug}/portrait`, { method: "POST", headers: { Authorization: `Bearer ${OWNER}`, "X-Portrait-Consent": "yes", "Content-Type": f.type || "image/jpeg" }, body: f });
     const j = await r.json().catch(() => ({}));
     msg.textContent = r.ok ? "Done. Reloading with the new face…" : j.detail || "That didn't work.";
-    if (r.ok) setTimeout(() => location.reload(), 800);
+    if (r.ok) { bot.avatar = "own"; persist(); setTimeout(() => location.reload(), 1500); }
   };
+  // Host picker: a face from the library (tools/add_avatar.py), or the owner's own uploaded photo.
+  api("/api/avatars").then(r => r.ok ? r.json() : []).then(list => {
+    if (!Array.isArray(list) || !list.length) return;
+    const sel = $("hostPick"); $("hostField").hidden = false;
+    const opts = list.map(h => [h.id, h.name]);
+    if (bot.avatar === "own") opts.unshift(["own", "My uploaded photo"]);
+    sel.replaceChildren(...opts.map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+    sel.value = opts.some(([v]) => v === bot.avatar) ? bot.avatar : opts[0][0];
+    sel.onchange = async () => {
+      const id = sel.value;
+      if (id === "own") { bot.avatar = "own"; persist(); setTimeout(() => location.reload(), 900); return; }
+      const r = await fetch(`/avatars/${encodeURIComponent(id)}.json`);
+      if (r.ok && setAvatar(await r.json())) { bot.avatar = id; persist(); }
+    };
+  });
   $("leadsBtn").onclick = async () => {
     const r = await api(`/api/bots/${SRV.slug}/leads.csv`); if (!r.ok) return;
     const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `leads-${SRV.slug}.csv`;
@@ -1743,6 +1807,8 @@ $("hostBtn").onclick = openHost; $("hostClose").onclick = closeHost; $("scrim").
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hostDrawer").hidden) closeHost(); });
 document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { type = b.dataset.type; persist(); ended = false; resetView(); renderStats(); renderRecInfo(); });
 $("accent").oninput = () => { bot.accent = $("accent").value; persist(); applyBrand(); };
+$("scheme").replaceChildren(...SCHEMES.map(x => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; return o; }));
+$("scheme").onchange = () => { bot.theme = $("scheme").value; bot.accent = ""; persist(); applyBrand(); renderSlide(curSlide); };
 $("logoTxt").oninput = () => { bot.logo = $("logoTxt").value.trim().slice(0, 2); persist(); applyBrand(); renderSlide(curSlide); };
 function renderRecInfo() {
   const all = scriptLines(), have = all.filter(x => recordedUrl(x)).length;
@@ -2003,6 +2069,7 @@ if (PREVIEW) {
     if (!d || d.bb !== "preview" || !d.bot || typeof d.bot !== "object") return;
     if (TYPES.includes(d.type)) type = d.type;
     bot = Object.assign({}, SAMPLE, d.bot);
+    if (d.avatar) setAvatar(d.avatar);                  // the host picked in the builder
     resetView(); consoleMicHint();
   });
   // The mic: only the console may start it (browsers allow it only from a click on that page),
