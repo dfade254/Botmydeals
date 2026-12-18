@@ -127,3 +127,21 @@ def test_spending_cap_pauses_the_agent():
 def test_demo_page_is_served_for_trying_the_mic():
     r = C.get("/demo")
     assert r.status_code == 200 and "Happy Dispensary (demo)" in r.text
+
+
+def test_talk_asks_the_next_question_and_takes_history(monkeypatch):
+    h = panel()
+    seen = {}
+    real = appmod.agent.reply
+
+    async def spy(sess, said, drafts, last_say, history=None):
+        seen["history"] = history
+        return await real(sess, said, drafts, last_say, history)
+
+    monkeypatch.setattr(appmod.agent, "reply", spy)
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)   # the cap test above spends a lot
+    hist = [{"said": f"turn {i}", "say": "x" * 900} for i in range(12)]
+    r = C.post("/api/talk", json={"said": "20 percent off on all Stiiizy pods", "history": hist}, headers=h).json()
+    assert "action" in r, r
+    assert r["action"] == "draft" and r["asking"] == "end_date" and r["posts"]
+    assert len(seen["history"]) == 8 and all(len(t["say"]) <= 500 for t in seen["history"])

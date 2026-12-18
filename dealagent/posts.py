@@ -47,10 +47,12 @@ REPLY_SCHEMA = {
     "type": "object",
     "properties": {
         "action": {"type": "string", "enum": ["draft", "publish", "cancel"]},
+        "asking": {"type": "string", "enum": ["", "deal", "description", "fine_print", "end_date"],
+                   "description": "The detail your question in 'say' asks for; '' when you aren't asking for one"},
         "say": {"type": "string", "description": "What the agent says back: one to three short spoken sentences"},
         "posts": {"type": "array", "items": POST_SCHEMA},
     },
-    "required": ["action", "say", "posts"],
+    "required": ["action", "asking", "say", "posts"],
     "additionalProperties": False,
 }
 

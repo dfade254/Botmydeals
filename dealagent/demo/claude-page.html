@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-online="https://claude.ai/artifact/4RepZhZvzEVff9SVHqf9ps">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DispoHype voice posting demo</title>
-<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for dispensaries. Tap the mic or type a deal or event, the assistant drafts the post with dates and fine print, flags risky wording, and posts it when you say yes. Dark black and neon green mic panel, like a voice assistant.">
+<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for dispensaries. Tap the mic or type a deal, and the assistant asks for a description, fine print and when it expires, filling in an editable deal card as you answer, then posts it when you say yes. Dark black and neon green, like a voice assistant.">
 <style>
   @import url("https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap");
   /* ===== Theme: DispoHype (black + neon green). Change these to restyle. ===== */
@@ -101,6 +101,10 @@
   .day { border: 1.5px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px;
          padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
   .day.on { background: var(--green); color: #031a09; border-color: var(--green); }
+  textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+  .asking input, .asking textarea { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .22), var(--glow); }
+  .asking label { color: var(--green); }
+  .askhint { font-size: 12px; color: var(--green); margin-top: 5px; font-weight: 700; }
   .flag { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: #fde68a;
           background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .3); }
   .flag b { color: var(--amber); }
@@ -138,7 +142,7 @@
 </style>
 </head>
 <body>
-<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">Demo · open in Chrome, tap the mic, or type “20% off all Stiiizy pods this weekend”</div>
+<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">Demo · tap the mic or type “20% off all Stiiizy pods”</div>
 <div class="wrap" id="app">
   <header>
     <div class="eyebrow">Post by voice</div>
@@ -174,75 +178,208 @@
 </div></div>
 
 <script>
-/* DEMO ONLY: a pretend server inside the page, so this file works on its own. The real panel
-   talks to the deal agent, where Claude does the understanding. Nothing here is posted anywhere. */
+/* DEMO ONLY: a pretend server inside the page, so the demo works on its own. It walks through the
+   same questions as the real agent (deal, description, fine print, when it expires), with simple
+   rules where the real agent uses Claude. Nothing here is posted anywhere. */
 (() => {
-  const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const today = () => { const t = new Date(); t.setHours(12, 0, 0, 0); return t; };
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const nextDow = (dow) => { const t = new Date(); return addDays(t, (dow - t.getDay() + 7) % 7); };
-  const cap = s => s.replace(/\b\w/g, c => c.toUpperCase());
+  const nextDow = i => addDays(today(), (i - today().getDay() + 7) % 7);
+  const fmt = s => new Date(s + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  const titleCase = s => s.replace(/\b\w/g, c => c.toUpperCase());
+  const sentence = s => { s = s.trim().replace(/\s+/g, " "); if (!s) return s; s = s[0].toUpperCase() + s.slice(1); return /[.!?]$/.test(s) ? s : s + "."; };
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const SKIP = /^(none|no|nope|nah|nothing|skip|n\/?a|no fine print|no description|not really|that's it|that is it|no thanks)\b/i;
+  const YES = /^(yes|yep|yeah|yup|post|post it|looks good|confirm|do it|go ahead|sounds good)\b/i;
 
-  function draft(said) {
-    const s = said.toLowerCase();
-    const isEvent = /pop[- ]?up|event|party|vendor day|class|meet|happy hour/.test(s);
-    const pct = s.match(/(\d{1,2})\s*(%|percent)/), price = s.match(/\$\s?(\d+)|(\d+)\s*dollars?/);
-    const bogo = /bogo|buy one get one/.test(s);
-    const offer = pct ? `${pct[1]}% off` : bogo ? "BOGO" : price ? `$${price[1] || price[2]}` : "";
-    const on = said.match(/\b(?:on|for|off)\s+(?:all\s+)?([A-Za-z0-9' ]{3,40}?)(?:\s+(?:this|today|tomorrow|every|on|from|until|limit|at)\b|[,.]|$)/i);
-    const evName = isEvent ? said.split(/\s+(?:this|today|tomorrow|on|at|from|next|every|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d)\b/i)[0].replace(/^(we're having|we have|there's)\s+(an?\s+)?/i, "").trim() : "";
-    const what = isEvent ? (evName ? cap(evName) : "Pop-Up Event") : on ? cap(on[1].trim()) : "Today's Special";
-    let start = new Date(), end = new Date(), repeat = [];
-    if (/weekend/.test(s)) { start = nextDow(6); end = addDays(start, 1); }
-    else if (/tomorrow/.test(s)) { start = end = addDays(new Date(), 1); }
-    else if (/all month|this month/.test(s)) { const t = new Date(); end = new Date(t.getFullYear(), t.getMonth() + 1, 0); }
-    const every = s.match(/every\s+(sun|mon|tue|wed|thu|fri|sat)/);
-    const day = s.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
-    if (every) { const i = DAYS.findIndex(d => d.toLowerCase() === every[1]); start = nextDow(i); end = addDays(start, 21); repeat = [DAYS[i]]; }
-    else if (day && !/weekend/.test(s)) { start = end = nextDow(DAYS.findIndex(d => day[1].startsWith(d.toLowerCase()))); }
-    const t = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-    const hh = (h, m, ap) => { h = +h; if ((ap || "pm") === "pm" && h < 12) h += 12; return `${String(h).padStart(2, "0")}:${m || "00"}`; };
-    const limit = s.match(/limit (\w+)/);
-    const flags = [];
-    if (/anxiety|sleep|pain|cure|heal|medical|insomnia/.test(s)) flags.push("Health claim: say what the product is, not what it treats.");
-    if (/free (pre-?roll|joint|gram|eighth|edible|cart)/.test(s)) flags.push("Free cannabis giveaways are restricted in many states. A discount or free merch is safer.");
-    if (/wrecked|blazed|faded|till you drop/.test(s)) flags.push("Wording that encourages overconsumption: keep it factual.");
-    return {
-      kind: isEvent ? "event" : "deal",
-      title: (offer && !isEvent ? `${offer} ${what}` : what).slice(0, 60),
-      description: "", brand: on && !isEvent ? cap(on[1].trim().split(" ")[0]) : "",
-      category: /edible|gumm/.test(s) ? "edible" : /flower|eighth|ounce/.test(s) ? "flower" : /pod|cart|vape/.test(s) ? "vape" : "",
-      discount: offer, start_date: iso(start), end_date: iso(end), repeat_days: repeat,
-      start_time: t ? hh(t[1], t[2], t[3] || t[6]) : "", end_time: t ? hh(t[4], t[5], t[6]) : "",
-      fine_print: limit ? `Limit ${limit[1]} per customer` : "", compliance_flags: flags,
-    };
+  // When something ends: "Sunday", "end of the month", "December 31st", "12/31", "in two weeks"...
+  function parseEnd(text) {
+    const s = text.toLowerCase();
+    const t = today();
+    if (/\b(no end|until further notice|ongoing|doesn'?t expire|never expires|no expiration)\b/.test(s)) return { end: addDays(t, 28), open: true };
+    if (/\b(today|tonight|today only)\b/.test(s)) return { end: t };
+    if (/\btomorrow\b/.test(s)) return { end: addDays(t, 1) };
+    if (/\b(end of (the )?month|month end|all month|this month)\b/.test(s)) return { end: new Date(t.getFullYear(), t.getMonth() + 1, 0, 12) };
+    if (/\b(end of (the )?week|this weekend|weekend)\b/.test(s)) return { end: nextDow(0), weekend: /weekend/.test(s) };
+    if (/\bnext week\b/.test(s)) return { end: addDays(nextDow(0), 7) };
+    const inN = s.match(/\b(?:in|for)\s+(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week|month)s?\b/);
+    if (inN) { const n = NUM[inN[1]] || +inN[1]; return { end: inN[2] === "day" ? addDays(t, n) : inN[2] === "week" ? addDays(t, 7 * n) : new Date(t.getFullYear(), t.getMonth() + n, t.getDate(), 12) }; }
+    const md = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?/);
+    if (md) { let d = new Date(+(md[3] || t.getFullYear()), MONTHS.indexOf(md[1].slice(0, 3)), +md[2], 12); if (!md[3] && d < t) d.setFullYear(d.getFullYear() + 1); return { end: d }; }
+    const num = s.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+    if (num) { let y = num[3] ? (+num[3] < 100 ? 2000 + +num[3] : +num[3]) : t.getFullYear(); let d = new Date(y, +num[1] - 1, +num[2], 12); if (!num[3] && d < t) d.setFullYear(y + 1); return { end: d }; }
+    const dow = s.match(/\b(next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+    if (dow) { let d = nextDow(FULL.indexOf(dow[2])); if (dow[1] && d - t < 864e5) d = addDays(d, 7); return { end: d }; }
+    return null;
   }
 
-  const fmt = d => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  function finePrintIn(said) {
+    const s = said.toLowerCase(), bits = [];
+    const limit = s.match(/limit(?:ed to)?\s+(\w+)(?:\s+per\s+(customer|person))?/);
+    if (limit) bits.push(`Limit ${limit[1]} per ${limit[2] || "customer"}`);
+    if (/while supplies last/.test(s)) bits.push("While supplies last");
+    if (/in[- ]store only/.test(s)) bits.push("In-store only");
+    if (/21\s*\+|21 and (over|up)/.test(s)) bits.push("21+ with valid ID");
+    return bits.join(". ");
+  }
+
+  function flagsIn(text) {
+    const s = text.toLowerCase(), f = [];
+    if (/anxiety|sleep|pain|cure|heal|medical|insomnia|depress/.test(s)) f.push("Health claim: say what the product is, not what it treats.");
+    if (/free (pre-?roll|joint|gram|eighth|edible|cart|weed|flower)/.test(s)) f.push("Free cannabis giveaways are restricted in many states. A discount or free merch is safer.");
+    if (/wrecked|blazed|faded|till you drop|get high/.test(s)) f.push("Wording that encourages overconsumption: keep it factual.");
+    return f;
+  }
+
+  // The first thing they say: the deal itself, plus anything else they mentioned.
+  function newPost(said) {
+    const s = said.toLowerCase();
+    const isEvent = /pop[- ]?up|event|party|vendor day|class|meet and greet|meet & greet|happy hour|tasting/.test(s);
+    const pct = s.match(/(\d{1,2})\s*(%|percent)/), price = s.match(/\$\s?(\d+)|(\d+)\s*dollars?/);
+    const bogo = /bogo|buy one,? get one/.test(s);
+    const offer = pct ? `${pct[1]}% off` : bogo ? "BOGO" : price ? `$${price[1] || price[2]}` : "";
+    const after = said.match(/(?:bogo|buy one,? get one(?: free)?|\d{1,2}\s*(?:%|percent)(?: off)?|\$\s?\d+(?: off)?)\s+(?:on\s+)?(?:all\s+)?(?:of\s+)?(?:our\s+)?([A-Za-z0-9' -]{3,40}?)(?:\s+(?:this|today|tomorrow|every|on|from|until|till|through|thru|limit|while|at|in-store|in store|ends?|expires?)\b|[,.]|$)/i);
+    const on = said.match(/\b(?:on|for|off)\s+(?:all\s+)?(?:of\s+)?(?:our\s+)?([A-Za-z0-9' ]{3,40}?)(?:\s+(?:this|today|tomorrow|every|on|from|until|through|till|limit|while|at|in-store|in store)\b|[,.]|$)/i);
+    const evName = isEvent ? said.split(/\s+(?:this|today|tomorrow|on|at|from|next|every|sunday|monday|tuesday|wednesday|thursday|friday|saturday|\d)\b/i)[0]
+      .replace(/^(we're having|we are having|we have|there's|there is|we got|post)\s+(an?\s+)?/i, "").trim() : "";
+    if (!isEvent && !offer && !on) return null;              // nothing that reads as a deal yet
+    const thing = on ? on[1].trim() : after ? after[1].trim() : "";
+    const what = isEvent ? (evName ? titleCase(evName) : "Pop-Up Event") : thing ? titleCase(thing) : "Special";
+    const first = thing.split(" ")[0].toLowerCase();
+    const GENERIC = /^(pods?|edibles?|gumm\w*|flower|eighths?|ounces?|carts?|cartridges?|vapes?|pre-?rolls?|concentrates?|wax|dabs?|everything|storewide|items?|products?|the|all|any|select|tinctures?|topicals?|drinks?|beverages?|accessories|glass)$/;
+    let start = today(), end = today(), repeat = [], told = false;
+    const every = s.match(/every\s+(sun|mon|tue|wed|thu|fri|sat)/);
+    if (every) { const i = DAYS.findIndex(d => d.toLowerCase() === every[1]); start = nextDow(i); end = addDays(start, 21); repeat = [DAYS[i]]; told = true; }
+    else if (/\bweekend\b/.test(s)) { start = nextDow(6); end = addDays(start, 1); told = true; }
+    else {
+      const until = s.match(/\b(?:until|till|through|thru|ends?|expires?|good through)\b(.*)/);
+      const p = parseEnd(until ? until[1] : s);
+      if (p) { end = p.end; told = true; }
+      const dayOnly = !until && s.match(/\b(?:on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+      if (dayOnly) start = end;                               // "Cookies pop-up Saturday": one day
+    }
+    const tm = s.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+    const hh = (h, m, ap) => { h = +h; if ((ap || "pm") === "pm" && h < 12) h += 12; return `${String(h).padStart(2, "0")}:${m || "00"}`; };
+    const fine = finePrintIn(said);
+    const post = {
+      kind: isEvent ? "event" : "deal",
+      title: (offer && !isEvent ? `${offer} ${what}` : what).slice(0, 60),
+      description: "", brand: thing && !isEvent && !GENERIC.test(first) ? titleCase(first) : "",
+      category: /edible|gumm/.test(s) ? "edible" : /flower|eighth|ounce/.test(s) ? "flower" : /pod|cart|vape/.test(s) ? "vape" : /pre-?roll/.test(s) ? "pre-roll" : "",
+      discount: offer, start_date: iso(start), end_date: iso(end < start ? start : end), repeat_days: repeat,
+      start_time: tm ? hh(tm[1], tm[2], tm[3] || tm[6]) : "", end_time: tm ? hh(tm[4], tm[5], tm[6]) : "",
+      fine_print: fine, compliance_flags: flagsIn(said),
+    };
+    return { post, told: { end: told, fine: !!fine } };
+  }
+
+  // What the agent remembers about the post it's building (the real agent reads the conversation).
+  let conv = { asking: "", told: {}, skipped: {} };
+  const reset = () => { conv = { asking: "", told: {}, skipped: {} }; };
+
+  function nextQuestion(p) {
+    const ev = p.kind === "event";
+    if (!p.description && !conv.skipped.description) return ["description", ev ? "Tell me a bit about the event for shoppers." : "Give me a short description shoppers will see."];
+    if (!p.fine_print && !conv.skipped.fine_print && !conv.told.fine)
+      return ["fine_print", ev ? "Anything shoppers should know, like 21 and up or RSVP? Say none if not." : "Any fine print? Like while supplies last, a limit per customer, or in-store only. Say none if there isn't any."];
+    if (!conv.told.end && p.end_date === p.start_date && !p.repeat_days.length) return ["end_date", ev ? "When does it end?" : "When does the deal expire?"];
+    return ["", ""];
+  }
+
+  function wrapUp(p) {
+    const ev = p.kind === "event";
+    const when = p.start_date === p.end_date ? (ev ? `on ${fmt(p.start_date)}` : `today only, ${fmt(p.end_date)}`) : `${ev ? "until" : "expires"} ${fmt(p.end_date)}`;
+    const fine = p.fine_print ? ` ${sentence(p.fine_print)}` : "";
+    const flag = (p.compliance_flags || []).length ? " Heads up: I flagged some wording, so DispoHype will review it before it goes live." : "";
+    return `All set: ${p.title}, ${when}.${fine}${flag} Check the card, change anything you like, then say yes or tap Post.`;
+  }
+
+  function addFlags(p, text) { for (const f of flagsIn(text)) if (!p.compliance_flags.includes(f)) p.compliance_flags.push(f); }
+
+  function talk(body) {
+    const said = String(body.said || "").trim();
+    const posts = (body.posts || []).map(p => ({ ...p, compliance_flags: [...(p.compliance_flags || [])], repeat_days: [...(p.repeat_days || [])] }));
+    const out = (say, asking = "") => { conv.asking = asking; return { action: "draft", asking, say, posts }; };
+    if (!posts.length && conv.asking !== "deal") reset();
+
+    if (posts.length && YES.test(said)) {
+      const results = posts.map(p => ({ title: p.title, posted: true, id: "demo", review: !!(p.compliance_flags || []).length }));
+      reset();
+      return { action: "publish", asking: "", say: "Done. In the real app it's now live on DispoHype.", posts, published: { ok: true, results } };
+    }
+    if (/^(cancel|scrap|start over|never ?mind|delete (it|that))\b/i.test(said)) { reset(); return { action: "cancel", asking: "", say: "Okay, scrapped. Tap the mic when you've got the next one.", posts: [] }; }
+
+    const p = posts[posts.length - 1];
+    // Quick changes at any time
+    const pct = said.match(/\bmake it (\d{1,2})\s*(%|percent)/i);
+    if (p && pct) {
+      const old = p.discount; p.discount = `${pct[1]}% off`;
+      p.title = old && p.title.includes(old) ? p.title.replace(old, p.discount) : `${p.discount} ${p.title}`;
+      const [k, q] = nextQuestion(p);
+      return out(`Changed it to ${p.discount}. ${q || "Want me to post it?"}`, k);
+    }
+
+    // They typed the answer into the lit-up box themselves
+    if (p && /^i filled in the .* myself\.?$/i.test(said)) {
+      if (conv.asking === "end_date") conv.told.end = true;
+      if (conv.asking === "fine_print" && !p.fine_print) conv.skipped.fine_print = true;
+      if (conv.asking === "description" && !p.description) conv.skipped.description = true;
+      const [k, q] = nextQuestion(p);
+      return out(`Thanks. ${q || wrapUp(p)}`, k);
+    }
+
+    // An answer to the question we asked
+    if (p && conv.asking && conv.asking !== "deal") {
+      const skip = SKIP.test(said);
+      const clean = said.replace(/^(um+|uh+|so|ok(ay)?|yeah|well)[,\s]+/i, "");
+      if (conv.asking === "description") {
+        if (skip) conv.skipped.description = true;
+        else { p.description = sentence(clean.replace(/^(the )?description( is|:)?\s*/i, "").replace(/^(it'?s|it is)\s+/i, "")).slice(0, 400); addFlags(p, said); }
+        const [k, q] = nextQuestion(p);
+        return out(`${skip ? "No description, that's fine." : "Got it."} ${q || wrapUp(p)}`, k);
+      }
+      if (conv.asking === "fine_print") {
+        if (skip) conv.skipped.fine_print = true;
+        else { p.fine_print = sentence(clean.replace(/^(the )?fine print( is|:)?\s*/i, "").replace(/\b21 and (up|over|older)\b/i, "21+")).replace(/\.$/, "").slice(0, 300); addFlags(p, said); }
+        const [k, q] = nextQuestion(p);
+        return out(`${skip ? "No fine print." : "Added."} ${q || wrapUp(p)}`, k);
+      }
+      if (conv.asking === "end_date") {
+        const r = parseEnd(said);
+        if (!r) return out("Sorry, I didn't catch a date. When does it expire? For example: Sunday, the end of the month, or December 31st.", "end_date");
+        if (r.end < new Date(p.start_date + "T00:00")) return out("That's before it starts. When does it expire?", "end_date");
+        p.end_date = iso(r.end); conv.told.end = true;
+        const [k, q] = nextQuestion(p);
+        const note = r.open ? " No end date, so I set it to four weeks; change it on the card if you like." : "";
+        return out(q ? `${p.kind === "event" ? "Ends" : "Expires"} ${fmt(p.end_date)}.${note} ${q}` : `${note.trim()} ${wrapUp(p)}`.trim(), k);
+      }
+    }
+
+    // A new deal or event
+    const made = newPost(said);
+    if (!made) {
+      if (p) { const [k, q] = nextQuestion(p); return out(`Sorry, I didn't follow that. ${q || "Want me to post it, or change something?"}`, k); }
+      return out("What's the deal? For example: 20% off all Stiiizy pods.", "deal");
+    }
+    reset(); conv.told = made.told;
+    posts.push(made.post);
+    const [k, q] = nextQuestion(made.post);
+    return out(`Got it: ${made.post.title}. ${q || wrapUp(made.post)}`, k);
+  }
+
   window.fetch = async (url, opts = {}) => {
-    await new Promise(r => setTimeout(r, 650));
+    await new Promise(r => setTimeout(r, 500));
     const body = opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : {};
     if (url === "/api/me") return json({ store: "Happy Dispensary (demo)", server_listening: false, connected: true });
-    const yes = url === "/api/talk" && body.posts?.length && /^(yes|yep|yeah|post|looks good|confirm|do it)/i.test(body.said.trim());
-    if (url === "/api/publish" || yes) {
-      const results = (body.posts || []).map(p => ({ title: p.title, posted: true, id: "demo", review: !!(p.compliance_flags || []).length }));
-      const pub = { ok: true, results };
-      return url === "/api/publish" ? json(pub) : json({ action: "publish", say: "Done. In the real app it's now on DispoHype.", posts: body.posts, published: pub });
-    }
-    if (url === "/api/talk") {
-      const said = body.said.trim();
-      if (/^(cancel|scrap|never ?mind)/i.test(said)) return json({ action: "cancel", say: "Okay, scrapped.", posts: [] });
-      const ch = said.match(/make it (\d{1,2})\s*(%|percent)/i);
-      if (ch && body.posts?.length) {
-        const p = { ...body.posts[body.posts.length - 1] }; const old = p.discount;
-        p.discount = `${ch[1]}% off`; p.title = old ? p.title.replace(old, p.discount) : `${p.discount} ${p.title}`;
-        return json({ action: "draft", say: `Changed it to ${p.discount}. Want me to post it?`, posts: [...body.posts.slice(0, -1), p] });
-      }
-      const p = draft(said);
-      const when = p.start_date === p.end_date ? fmt(p.start_date) : `${fmt(p.start_date)} to ${fmt(p.end_date)}`;
-      const flag = p.compliance_flags.length ? " Heads up: I flagged the wording, so DispoHype will review it." : "";
-      return json({ action: "draft", say: `I've got ${p.title}, ${when}.${flag} Want me to post it?`, posts: [...(body.posts || []), p] });
+    if (url === "/api/talk") return json(talk(body));
+    if (url === "/api/publish") {
+      reset();
+      return json({ ok: true, results: (body.posts || []).map(p => ({ title: p.title, posted: true, id: "demo", review: !!(p.compliance_flags || []).length })) });
     }
     return json({ detail: "Not in the demo." }, 404);
   };
@@ -256,7 +393,7 @@
   const saved = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };   // storage can be blocked in embedded frames
   const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-  const S = { posts: [], lastSay: "", transcript: [], busy: false, serverListening: false,
+  const S = { posts: [], lastSay: "", transcript: [], history: [], asking: "", busy: false, serverListening: false,
               speak: saved.get("dh_speak") !== "0" };
   const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
@@ -288,10 +425,16 @@
 
   // ----- draft cards (built with DOM calls, never from HTML strings) -----
   function el(tag, props, kids) { const e = document.createElement(tag); Object.assign(e, props || {}); (kids || []).forEach(k => e.append(k)); return e; }
-  function field(p, key, labelText, type, cls) {
-    const i = el("input", { type: type || "text", value: p[key] || "" });
+  function field(p, key, labelText, type, cls, ask) {
+    const i = type === "area" ? el("textarea", { value: p[key] || "", rows: 2 }) : el("input", { type: type || "text", value: p[key] || "" });
     i.addEventListener("input", () => { p[key] = i.value; });
-    return el("div", { className: cls || "" }, [el("label", { textContent: labelText }), i]);
+    const box = el("div", { className: (cls || "") + (ask === key ? " asking" : "") }, [el("label", { textContent: labelText }), i]);
+    if (ask === key) {
+      box.append(el("div", { className: "askhint", textContent: "Say it, or type it here" }));
+      // Filled the lit-up box by hand: tell the agent so it moves on to the next question.
+      i.addEventListener("change", () => { if (i.value.trim() && S.asking === key) send(`I filled in the ${labelText.toLowerCase()} myself.`); });
+    }
+    return box;
   }
   function render() {
     const box = $("cards"); box.replaceChildren();
@@ -299,7 +442,8 @@
       const badge = el("span", { className: "badge", textContent: p.kind === "event" ? "Event" : "Deal", title: "Switch deal / event" });
       badge.onclick = () => { p.kind = p.kind === "event" ? "deal" : "event"; render(); };
       const x = el("button", { className: "x", textContent: "×", title: "Remove" });
-      x.onclick = () => { S.posts.splice(idx, 1); render(); };
+      x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; } render(); };
+      const ask = idx === S.posts.length - 1 ? S.asking : "";
       const title = el("input", { className: "title", value: p.title || "", placeholder: "Headline" });
       title.addEventListener("input", () => { p.title = title.value; });
       const days = el("div", { className: "days" });
@@ -313,21 +457,24 @@
         el("div", { className: "row" }, [badge, x]), title,
         el("div", { className: "grid" }, [
           field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
-          field(p, "start_date", "Starts", "date"), field(p, "end_date", "Ends", "date"),
-          field(p, "start_time", "From", "time"), field(p, "end_time", "Until", "time"),
+          field(p, "description", "Description", "area", "full", ask),
+          field(p, "fine_print", "Fine print", "text", "full", ask),
+          field(p, "start_date", "Starts", "date"), field(p, "end_date", p.kind === "event" ? "Ends" : "Expires", "date", "", ask),
+          field(p, "start_time", "From (optional)", "time"), field(p, "end_time", "Until (optional)", "time"),
           el("div", { className: "full" }, [el("label", { textContent: "Only on (leave blank for every day)" }), days]),
-          field(p, "fine_print", "Fine print", "text", "full"),
         ]),
       ]);
       (p.compliance_flags || []).forEach(f => card.append(el("div", { className: "flag" }, [el("b", { textContent: "Heads up: " }), f])));
       box.append(card);
+      const lit = card.querySelector(".asking");
+      if (lit) requestAnimationFrame(() => lit.scrollIntoView({ block: "center", behavior: "smooth" }));
     });
     $("post").classList.toggle("on", S.posts.length > 0);
     $("post").textContent = S.posts.length > 1 ? `Post all ${S.posts.length}` : "Post it";
   }
 
   function showDone(pub) {
-    S.posts = []; render();
+    S.posts = []; S.asking = ""; S.history = []; render();
     const list = $("doneList"); list.replaceChildren();
     (pub.results || []).forEach(r => list.append(el("li", { className: r.review ? "rv" : "",
       textContent: (r.posted ? "✓ " : "✗ ") + r.title + (r.review ? " (DispoHype will review it first)" : r.posted ? "" : " (didn't go through, try again)") })));
@@ -341,14 +488,19 @@
     said = (said || "").trim(); if (!said || S.busy) return;
     S.busy = true; mode("thinking"); status("Working on it…"); S.transcript.push(said); $("done").classList.remove("on");
     try {
-      const r = await api("/api/talk", { said, posts: S.posts, last_say: S.lastSay, transcript: S.transcript.join("\n") });
+      const r = await api("/api/talk", { said, posts: S.posts, last_say: S.lastSay, history: S.history.slice(-8),
+                                          transcript: S.transcript.join("\n") });
+      S.history.push({ said, say: r.say || "" });
+      S.asking = r.action === "draft" ? (r.asking || "") : "";
       S.posts = r.posts || []; render(); say(r.say, said);
       if (r.action === "publish" && r.published) {
         if (r.published.ok) { const rv = showDone(r.published); S.transcript = []; status(rv ? "Sent!" : "Posted!", "Tap the mic for another one."); }
         else if (r.published.problems) { status("Almost: fix this first", r.published.problems.join(" · "), true); }
         else { status("Some didn't post", "Tap Post to try again.", true); }
-      } else status(S.posts.length ? "Look right?" : "Tap and tell me your deal",
-                    S.posts.length ? "Say “yes, post it”, tap Post, or tell me what to change." : "");
+      } else if (S.asking) status("Your turn", S.asking === "deal" ? "Tap the mic and tell me the deal." : "Tap the mic and answer, or fill in the lit-up box.");
+      else status(S.posts.length ? "Look right?" : "Tap and tell me your deal",
+                  S.posts.length ? "Say “yes, post it”, tap Post, or tell me what to change." : "");
+      if (r.action !== "draft") S.history = [];
     } catch (e) { status(e.message, "You can also type it below.", true); }
     finally { S.busy = false; mode(""); }
   }

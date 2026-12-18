@@ -96,6 +96,15 @@ def _drafts(raw) -> list[dict]:
     return [p for p in (posts.shape(x) for x in (raw if isinstance(raw, list) else [])[:posts.MAX_POSTS]) if p]
 
 
+def _history(raw) -> list[dict]:
+    """The last few turns the panel sends back, so the agent knows what it already asked."""
+    out = []
+    for h in (raw if isinstance(raw, list) else [])[-8:]:
+        if isinstance(h, dict):
+            out.append({"said": str(h.get("said") or "")[:500], "say": str(h.get("say") or "")[:500]})
+    return out
+
+
 async def _publish(s: dict, drafts: list[dict], transcript: str) -> dict:
     """Check every draft first; send none unless all pass. Each post goes to Bubble once."""
     if not config.have_bubble():
@@ -179,13 +188,14 @@ async def talk(request: Request):
         raise HTTPException(400, "Say or type the deal first.")
     drafts = _drafts(b.get("posts"))
     try:
-        r = await agent.reply(s, said, drafts, str(b.get("last_say") or "")[:500])
+        r = await agent.reply(s, said, drafts, str(b.get("last_say") or "")[:500], _history(b.get("history")))
     except Exception as e:                      # the panel stays usable; the error is logged here
         print(f"[dealagent] claude error for store {s['s']}: {type(e).__name__}: {e}")
         raise HTTPException(502, "The assistant didn't answer. Try again in a moment.")
     action = r.get("action") if r.get("action") in ("draft", "publish", "cancel") else "draft"
     new = _drafts(r.get("posts")) if action != "cancel" else []
-    out = {"action": action, "say": str(r.get("say") or "")[:600], "posts": new}
+    asking = r.get("asking") if action == "draft" and r.get("asking") in ("deal", "description", "fine_print", "end_date") else ""
+    out = {"action": action, "asking": asking, "say": str(r.get("say") or "")[:600], "posts": new}
     if action == "publish":
         out["published"] = await _publish(s, new, str(b.get("transcript") or said))
     return out

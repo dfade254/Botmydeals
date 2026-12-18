@@ -1,0 +1,48 @@
+"""Builds the two demo pages from the real panel (dealagent/panel.html) plus the pretend server (mock.js).
+
+    python dealagent/demo/build.py
+
+- dispohype-voice-posting-demo.html: one file to download and open in a browser.
+- claude-page.html: the same page as a Claude artifact (search text, saved fields across reloads).
+Edit panel.html or mock.js, never the built files.
+"""
+from __future__ import annotations
+
+import pathlib
+
+HERE = pathlib.Path(__file__).resolve().parent
+PANEL = HERE.parent / "panel.html"
+ONLINE = "https://claude.ai/artifact/4RepZhZvzEVff9SVHqf9ps"
+BANNER = ('<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;'
+          'letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">'
+          'Demo · tap the mic or type “20% off all Stiiizy pods”</div>\n')
+SEARCH = ('<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for dispensaries. Tap the mic '
+          'or type a deal, and the assistant asks for a description, fine print and when it expires, filling in an '
+          'editable deal card as you answer, then posts it when you say yes. Dark black and neon green, like a voice assistant.">')
+# Keeps typed text across a reload of the artifact (standard snippet from the artifact guide).
+HOT = r"""<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+"""
+
+
+def once(s: str, old: str, new: str) -> str:
+    assert s.count(old) == 1, f"panel.html changed: can't find {old[:60]!r}"
+    return s.replace(old, new)
+
+
+def build() -> None:
+    panel = PANEL.read_text()
+    mock = (HERE / "mock.js").read_text()
+    demo = once(panel, '<html lang="en">', f'<html lang="en" data-online="{ONLINE}">')
+    demo = once(demo, "<title>Post a deal · DispoHype</title>", "<title>Post a deal · DispoHype (demo)</title>")
+    demo = once(demo, "<body>\n", "<body>\n" + BANNER)
+    demo = once(demo, "<script>\n(() => {", "<script>\n" + mock + "</script>\n<script>\n(() => {")
+    (HERE / "dispohype-voice-posting-demo.html").write_text(demo)
+
+    page = once(demo, "<title>Post a deal · DispoHype (demo)</title>", "<title>DispoHype voice posting demo</title>\n" + SEARCH)
+    i = page.rindex("</body>")
+    (HERE / "claude-page.html").write_text(page[:i] + HOT + page[i:])
+
+
+if __name__ == "__main__":
+    build()
+    print("built dispohype-voice-posting-demo.html and claude-page.html")
