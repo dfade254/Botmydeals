@@ -546,7 +546,7 @@ function renderStep() {
     h += `<p class="hint" style="margin-top:14px">You can change this later. Slides carry over between webinar and course.</p>`;
   }
   if (s.k === "brand") {
-    h += `<div class="two">${field("f-business", "Business name", o.business, { k: "business" })}${field("f-name", "Host's name", o.name, { k: "name", hint: "Visitors are told she's an AI host." })}</div>`;
+    h += `<div class="two">${field("f-business", "Business name", o.business, { k: "business" })}${field("f-name", "Host's name", o.name, { k: "name", hint: "Visitors are told this is an AI host." })}</div>`;
     h += field("f-title", "Title", o.title, { k: "title", ph: "Get Steady Clients" }) + field("f-tagline", "One-line promise", o.tagline, { k: "tagline", area: 1, rows: 2 });
     const sc = schemeOf(o);
     h += `<div class="f"><label>Host</label><div class="hosts">${HOSTS.map(x => `<button data-host="${esc(x.id)}" aria-pressed="${(o.avatar || "maya") === x.id}">${x.thumb ? `<img src="${esc(x.thumb)}" alt="">` : `<span class="ph">${esc(x.name[0] || "?")}</span>`}${esc(x.name)}</button>`).join("")}${b.portrait ? `<button data-host="own" aria-pressed="${o.avatar === "own"}"><span class="ph">📷</span>Own photo</button>` : ""}</div><p class="hint">${o.avatar === "own" ? "Your server builds the face from your uploaded photo; this preview keeps the current face." : "Changes the face in the preview straight away."}</p></div>`;
@@ -640,7 +640,12 @@ function wireStep() {
     if (t.dataset.type) { snapshot(); b.type = t.dataset.type; if (b.type !== "sales" && !o.steps.length) o.steps.push({ title: "", body: "" }); edited(true); }
     if (t.dataset.accent !== undefined) { snapshot(); o.accent = t.dataset.accent; edited(true); }
     if (t.dataset.scheme) { snapshot(); o.theme = t.dataset.scheme; o.accent = ""; edited(true); }
-    if (t.dataset.host) { snapshot(); o.avatar = t.dataset.host; edited(true); }
+    if (t.dataset.host) {
+      snapshot(); o.avatar = t.dataset.host;
+      const h = HOSTS.find(x => x.id === o.avatar);           // the name follows the face unless the owner chose their own
+      if (h && (!o.name || HOSTS.some(x => x.name === o.name))) o.name = h.name;
+      edited(true);
+    }
     if (t.dataset.add) { snapshot(); const k = t.dataset.add; (o[k] ||= []).push(k === "steps" ? { title: "", body: "" } : k === "faq" ? { q: "", a: "" } : ""); edited(true); }
     if (t.dataset.rm) { snapshot(); const [k, i] = t.dataset.rm.split(","); o[k].splice(+i, 1); edited(true); }
     if (t.dataset.mv) { snapshot(); const [i, d] = t.dataset.mv.split(",").map(Number), a = o.steps; [a[i], a[i + d]] = [a[i + d], a[i]]; edited(true); }
