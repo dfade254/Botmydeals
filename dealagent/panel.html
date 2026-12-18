@@ -128,6 +128,8 @@
   .done .rv { color: var(--amber); }
   .ghost { margin-top: 16px; background: var(--green-dark); border: 1.5px solid var(--line-green); color: var(--green);
            border-radius: 14px; padding: 11px 20px; font: 800 13px var(--font); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+  .opentab { display: none; text-decoration: none; }
+  .opentab.on { display: inline-block; }
   @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
   .err { color: var(--danger); }
   @media (max-width: 420px) { .grid { grid-template-columns: 1fr; } .mic { width: 116px; height: 116px; } h1 { font-size: 40px; } }
@@ -154,6 +156,7 @@
     </button>
     <div class="status" id="status">Tap and tell me your deal</div>
     <div class="hint" id="hint">“20% off all Stiiizy pods this weekend, limit two.”</div>
+    <a class="ghost opentab" id="openTab" target="_blank" rel="noopener">Open with mic →</a>
   </div>
 
   <div class="say" id="say"><div class="who">Your assistant</div><div id="sayText"></div><div class="heard" id="heard"></div></div>
@@ -341,14 +344,40 @@
     stopTimer = setTimeout(() => recog && recog.stop(), 15000);   // never sit on "Listening…" forever
   }
 
-  // Why the mic failed, in words a budtender can act on.
-  function micBlocked(kind) {
-    mode("");
-    const local = location.protocol === "file:" || location.protocol === "about:" || location.origin === "null";
+  // Asking for the mic. Tapping the mic always asks the browser first, so it shows its
+  // "Allow microphone?" prompt. Some windows can't ask (a page embedded without mic access, a
+  // preview, a local file); then we offer to open the page in its own tab, where it can ask.
+  const micAllowedHere = () => {
+    const pol = document.permissionsPolicy || document.featurePolicy;
+    try { return !pol || pol.allowsFeature("microphone"); } catch { return true; }
+  };
+  async function micPermission() {
+    try { return (await navigator.permissions.query({ name: "microphone" })).state; } catch { return "unknown"; }
+  }
+  function ownTabLink() {
+    if (!/^(https?|blob):/.test(location.protocol)) return "";
+    return token ? location.origin + location.pathname + "#t=" + token : location.href;
+  }
+  function offerOwnTab(title, hint) {
+    const href = ownTabLink();
+    status(title, href ? hint : "Open the page from its web address to talk, or type below.", true);
+    $("openTab").href = href; $("openTab").classList.toggle("on", !!href);
+  }
+  async function micBlocked(kind) {
+    mode(""); $("openTab").classList.remove("on");
     if (kind === "nomic") return status("No microphone found", "Plug in or turn on a mic, or type below.", true);
-    if (!window.isSecureContext && !local) return status("Mic needs a secure link", "Open the https:// address, or type below.", true);
-    if (local) return status("Mic is off in this preview", "Open the page from its web address to talk, or type below.", true);
-    return status("Microphone is blocked", "Tap the lock or “aA” icon by the address, allow Microphone, then reload. Or type below.", true);
+    if (location.origin === "null" || !micAllowedHere())
+      return offerOwnTab("This window can't use the mic", "Open it in its own tab and tap Allow when your browser asks. Or type below.");
+    if (!window.isSecureContext) return status("Mic needs a secure link", "Open the https:// address, or type below.", true);
+    const state = await micPermission();
+    if (state === "denied")
+      return status("Microphone is turned off for this site", "Tap the lock or “aA” icon by the address, set Microphone to Allow, then reload. Or type below.", true);
+    status("Mic not allowed yet", "Tap the mic again and choose Allow when your browser asks. Or type below.", true);
+  }
+
+  async function askForMic() {           // shows the browser's prompt the first time
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach(t => t.stop());
   }
 
   $("mic").onclick = async () => {
@@ -356,10 +385,15 @@
     if ("speechSynthesis" in window) speechSynthesis.cancel();
     if (rec?.state === "recording") return rec.stop();
     if (recog) return recog.stop();
-    if (location.origin === "null") return micBlocked();      // a preview or local file: browsers give it no mic
+    $("openTab").classList.remove("on");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return location.origin === "null" || !window.isSecureContext ? micBlocked()
+        : status("Voice isn't available in this browser", "Type your deal below instead.", true);
+    }
+    if (location.origin === "null" || !micAllowedHere()) return micBlocked();
     try {
-      if (S.serverListening && window.MediaRecorder && navigator.mediaDevices) await startRecording();
-      else if (SR) startBrowserRecognition();
+      if (S.serverListening && window.MediaRecorder) await startRecording();     // asks as it starts
+      else if (SR) { status("Allow the microphone", "Your browser will ask. Tap Allow."); await askForMic(); startBrowserRecognition(); }
       else status("Voice isn't available in this browser", "Type your deal below instead.", true);
     } catch (e) { stopAll(); recog = null; micBlocked(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "nomic" : ""); }
   };
