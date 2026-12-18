@@ -5,9 +5,9 @@ and posts it to the DispoHype Bubble site when they say "yes". Anything that mig
 advertising rules gets flagged and goes to DispoHype for review instead of going live.
 
 - **Bubble setup (for Bubble's AI agent or a Bubble builder):** [BUBBLE_SETUP.md](BUBBLE_SETUP.md)
-![The mic panel](preview.png)
-
 - **The panel:** `panel.html`, a dark neon theme. To match the site's colors, change the variables at the top of its `<style>` block.
+
+![The mic panel](preview.png)
 
 ## How it works
 
