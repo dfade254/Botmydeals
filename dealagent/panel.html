@@ -68,6 +68,26 @@
             text-align: center; min-height: 26px; }
   .hint { color: var(--muted); font-size: 14px; text-align: center; margin-top: 6px; }
 
+  /* the step card under the mic: what to say next */
+  .step { width: 100%; margin-top: 16px; padding: 14px 16px 16px; border-radius: var(--radius); background: var(--card);
+          border: 1.5px solid var(--line-green); box-shadow: 0 0 24px rgba(40, 248, 96, .10); text-align: left; }
+  .step.hide { display: none; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .steps div { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+               padding-top: 7px; border-top: 3px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .steps .ok { color: var(--text); border-color: rgba(40, 248, 96, .45); }
+  .steps .ok::before { content: "✓ "; color: var(--green); }
+  .steps .cur { color: var(--green); border-color: var(--green); }
+  .stepq { font: 400 26px/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; margin-top: 12px; }
+  .stepq small { display: block; font: 700 11px/1 Inter, system-ui, sans-serif; letter-spacing: .14em; color: var(--green); margin-bottom: 6px; }
+  .stepex { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chips:empty { display: none; }
+  .chip { background: transparent; color: var(--text); border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 12px;
+          font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+  .chip:hover { border-color: var(--green); }
+  .chip.go { background: var(--green); color: #031a09; border-color: var(--green); font-weight: 800; }
+
   /* agent speech + what was heard */
   .say { margin: 22px 0 0; padding: 14px 16px; border-radius: var(--radius); background: var(--card);
          border: 1.5px solid var(--line); display: none; }
@@ -159,7 +179,13 @@
         stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></div>
     </button>
     <div class="status" id="status">Tap and tell me your deal</div>
-    <div class="hint" id="hint">“20% off all Stiiizy pods this weekend, limit two.”</div>
+    <div class="hint" id="hint"></div>
+    <div class="step" id="step" aria-live="polite">
+      <div class="steps" id="steps"></div>
+      <div class="stepq" id="stepq"></div>
+      <div class="stepex" id="stepex"></div>
+      <div class="chips" id="chips"></div>
+    </div>
     <a class="ghost opentab" id="openTab" target="_blank" rel="noopener">Open with mic →</a>
   </div>
 
@@ -226,6 +252,38 @@
     }
     return box;
   }
+  // ----- the step card under the mic -----
+  const STEPS = [["deal", "Deal"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"]];
+  function stepInfo(now, ev) {
+    return {
+      deal: ["What's the deal?", "Like “20% off all Stiiizy pods” or “Cookies pop-up Saturday 2 to 6.”", []],
+      description: [ev ? "What's happening at the event?" : "Describe it for shoppers",
+        ev ? "Like “Meet the Cookies team, free merch while it lasts.”" : "Like “Every flavor, all strengths. Stock up for the weekend.”", ["Skip"]],
+      fine_print: [ev ? "Anything shoppers should know?" : "Any fine print?",
+        "Tap one, say your own, or say none.",
+        ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "In-store only", "None"]],
+      end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.",
+        ["Today", "Sunday", "End of the month", "No end date"]],
+      review: ["Look it over", "Check the card below and fix anything, then say “yes, post it” or tap Post.", ["Yes, post it"]],
+    }[now];
+  }
+  function renderStep() {
+    const now = S.asking || (S.posts.length ? "review" : "deal");
+    const ev = (S.posts[S.posts.length - 1] || {}).kind === "event";
+    const at = now === "review" ? 4 : STEPS.findIndex(x => x[0] === now);
+    $("steps").replaceChildren(...STEPS.map(([k, label], i) =>
+      el("div", { className: i < at ? "ok" : i === at ? "cur" : "", textContent: k === "end_date" && ev ? "Ends" : label })));
+    const [q, ex, chips] = stepInfo(now, ev);
+    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of 4` }), q);
+    $("stepex").textContent = ex;
+    $("chips").replaceChildren(...chips.map(c => {
+      const b = el("button", { className: "chip" + (c === "Yes, post it" ? " go" : ""), type: "button", textContent: c });
+      b.onclick = () => send(c === "Skip" ? "none" : c);
+      return b;
+    }));
+    $("step").classList.toggle("hide", $("done").classList.contains("on"));
+  }
+
   function render() {
     const box = $("cards"); box.replaceChildren();
     S.posts.forEach((p, idx) => {
@@ -256,9 +314,8 @@
       ]);
       (p.compliance_flags || []).forEach(f => card.append(el("div", { className: "flag" }, [el("b", { textContent: "Heads up: " }), f])));
       box.append(card);
-      const lit = card.querySelector(".asking");
-      if (lit) requestAnimationFrame(() => lit.scrollIntoView({ block: "center", behavior: "smooth" }));
     });
+    renderStep();
     $("post").classList.toggle("on", S.posts.length > 0);
     $("post").textContent = S.posts.length > 1 ? `Post all ${S.posts.length}` : "Post it";
   }
@@ -270,7 +327,7 @@
       textContent: (r.posted ? "✓ " : "✗ ") + r.title + (r.review ? " (DispoHype will review it first)" : r.posted ? "" : " (didn't go through, try again)") })));
     const review = (pub.results || []).some(r => r.review);
     $("doneHead").textContent = review ? "Sent for review." : "You're live.";
-    $("done").classList.add("on");
+    $("done").classList.add("on"); renderStep();
     return review;
   }
 
@@ -287,9 +344,8 @@
         if (r.published.ok) { const rv = showDone(r.published); S.transcript = []; status(rv ? "Sent!" : "Posted!", "Tap the mic for another one."); }
         else if (r.published.problems) { status("Almost: fix this first", r.published.problems.join(" · "), true); }
         else { status("Some didn't post", "Tap Post to try again.", true); }
-      } else if (S.asking) status("Your turn", S.asking === "deal" ? "Tap the mic and tell me the deal." : "Tap the mic and answer, or fill in the lit-up box.");
-      else status(S.posts.length ? "Look right?" : "Tap and tell me your deal",
-                  S.posts.length ? "Say “yes, post it”, tap Post, or tell me what to change." : "");
+      } else if (S.asking) status("Your turn", "");
+      else status(S.posts.length ? "Look right?" : "Tap and tell me your deal", "");
       if (r.action !== "draft") S.history = [];
     } catch (e) { status(e.message, "You can also type it below.", true); }
     finally { S.busy = false; mode(""); }
@@ -307,7 +363,7 @@
     } catch (e) { status(e.message, "", true); }
     finally { S.busy = false; $("post").disabled = false; }
   };
-  $("again").onclick = () => { $("done").classList.remove("on"); $("say").classList.remove("on"); status("Tap and tell me your deal"); };
+  $("again").onclick = () => { $("done").classList.remove("on"); renderStep(); $("say").classList.remove("on"); status("Tap and tell me your deal"); };
   const submitTyped = () => { const v = $("typed").value; $("typed").value = ""; send(v); };   // no <form>: embedded frames may block form submits
   $("sendBtn").onclick = submitTyped;
   $("typed").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitTyped(); } });
@@ -464,7 +520,7 @@
     } catch (e) { stopAll(); recog = null; micBlocked(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "nomic" : ""); }
   };
 
-  setVoiceIcon();
+  setVoiceIcon(); renderStep();
   api("/api/me").then(m => { $("store").textContent = m.store; S.serverListening = m.server_listening;
     if (!m.server_listening && !SR) $("hint").textContent = "Type your deal below."; })
     .catch(e => { status(e.message, "", true); $("mic").disabled = true; });
