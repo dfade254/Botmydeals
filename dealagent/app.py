@@ -231,6 +231,8 @@ def _here(raw) -> tuple[float, float] | None:
 
 
 async def _coupons(s: dict, f: dict, here) -> list[dict]:
+    if f == finder.EMPTY:            # nothing asked for yet: show nothing, not every deal
+        return []
     try:
         deals = await bubble.live_deals()
     except bubble.BubbleError as e:

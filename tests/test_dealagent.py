@@ -272,3 +272,10 @@ def test_search_skips_expired_and_matches_the_weekend():
     assert [d["title"] for d in finder.search(deals, f, today)] == ["Sat only"]
     f["when"] = "today"
     assert [d["title"] for d in finder.search(deals, f, today)] == ["Every Wed"]
+
+
+def test_no_deals_until_the_shopper_asks_for_something(monkeypatch):
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)
+    h = shopper_panel()
+    assert C.post("/api/search", json={"filters": {}}, headers=h).json()["deals"] == []
+    assert C.post("/api/find", json={"said": "hello"}, headers=h).json()["deals"] == []

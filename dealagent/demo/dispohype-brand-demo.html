@@ -530,7 +530,6 @@
   let M = MODES[MODES[document.documentElement.dataset.mode] ? document.documentElement.dataset.mode : "store"];
   function applyMode() {
     if (M === MODES.brand) loadDispensaries();
-    if (M.find && S.deals === null) research();
     $("h1").replaceChildren(M.h1[0], el("span", { textContent: M.h1[1] }));
     $("lede").replaceChildren(el("b", { textContent: M.lede[0] }), M.lede[1]);
     $("again").textContent = M.again; document.title = M.title + " · DispoHype";
@@ -729,6 +728,8 @@
     const b = el("button", { className: "chip" + (on ? " on cat rm" : "") + (extra ? " " + extra : ""), type: "button", textContent: text });
     b.onclick = onclick; return b;
   }
+  // No deals until the shopper says (or taps) what they want.
+  const anyFilter = f => !!(f.categories.length || f.keywords.length || f.city || f.near_me || f.store || f.kind || f.when);
   function setFilters(change) { S.filters = { ...S.filters, ...change }; research(); }
   function renderFinder() {
     const f = S.filters, active = [];
@@ -790,6 +791,7 @@
     S.deals.forEach(d => box.append(coupon(d)));
   }
   async function research() {
+    if (!anyFilter(S.filters)) { S.deals = null; status(M.idle, "Say a product, a city, a store, or “near me”."); return render(); }
     render();
     try { const r = await api("/api/search", { filters: S.filters, here: S.filters.near_me ? S.here : null }); S.filters = r.filters; S.deals = r.deals; render(); }
     catch (e) { status(e.message, "", true); }
@@ -810,8 +812,9 @@
     try {
       const r = await api("/api/find", { said, filters: S.filters, history: S.history.slice(-6), here: S.here });
       S.history.push({ said, say: r.say || "" });
-      S.filters = r.filters; S.deals = r.deals; render(); say(r.say, said);
-      status(r.deals.length ? "Here you go" : "Nothing yet", r.deals.length ? "Ask for something else anytime." : "Try a nearby city or fewer filters.");
+      S.filters = r.filters; S.deals = anyFilter(r.filters) ? r.deals : null; render(); say(r.say, said);
+      if (S.deals === null) status(M.idle, "Say a product, a city, a store, or “near me”.");
+      else status(r.deals.length ? "Here you go" : "Nothing yet", r.deals.length ? "Ask for something else anytime." : "Try a nearby city or fewer filters.");
       if (r.need_location) locate();
     } catch (e) { status(e.message, "You can also type it below.", true); }
     finally { S.busy = false; mode(""); }

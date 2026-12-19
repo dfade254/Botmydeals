@@ -122,7 +122,9 @@
     if (path === "/api/find") {
       const cur = { ...EMPTY, ...(b.filters || {}) }, f = understand(b.said || "", cur);
       if (!f) return json({ say: "Tell me what you're after, like “flower in Albuquerque”, “pre-rolls near me” or “deals at Sample Shop”.",
-                            asking: "", filters: cur, need_location: false, deals: search(cur, cur.near_me ? b.here : null) });
+                            asking: "", filters: cur, need_location: false, deals: [] });
+      if (!Object.keys(EMPTY).some(k => JSON.stringify(f[k]) !== JSON.stringify(EMPTY[k])))
+        return json({ say: "Okay, cleared. What are you looking for?", asking: "", filters: f, need_location: false, deals: [] });
       const needLoc = f.near_me && !b.here && !f.city, deals = search(f, f.near_me ? b.here : null);
       return json({ say: needLoc ? "Sure, let me find where you are." : sayFor(f, deals.length), asking: needLoc ? "location" : "",
                     filters: f, need_location: needLoc, deals });
