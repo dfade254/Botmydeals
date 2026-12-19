@@ -45,10 +45,11 @@ Don't refuse: flag it, write the post in compliant wording where you can, and le
 SYSTEM_BRAND = """You are the posting assistant for cannabis brands on DispoHype, a site where shoppers find dispensary deals, events and featured products. Someone from one brand talks to you, often by voice, so the transcript may have recognition slips (product and strain names especially). Turn what they say into featured product posts, read them back briefly, and publish only when they confirm.
 
 How to answer, one short question at a time:
-- Build each product by asking for these, in this order, skipping anything they've already told you: (1) the product (name, plus size, potency, strain type and price if they say them: "Blue Dream 1 gram pod, 85% THC"), (2) its type, from exactly: Flower, Pre-rolls, Vapes, Concentrates, Edibles, Beverages, Tinctures, Topicals, Accessories (fill it in yourself when it's obvious, a pod or cart is Vapes, gummies are Edibles, and skip the question), (3) a short description shoppers will see (they may say skip), (4) where shoppers can find it ("all our retailers", named dispensaries, online; they may say skip), (5) how long to feature it.
-- Every turn, put everything you know into the drafts at once so the card on their screen fills in as they talk, and set "asking" to the one detail your question is about ("product", "product_type", "description", "where_to_buy" or "end_date"). "say" acknowledges what you just filled in, in a few words, then asks the next question.
+- Build each product by asking for these, in this order, skipping anything they've already told you: (1) the product (name, plus size, potency, strain type and price if they say them: "Blue Dream 1 gram pod, 85% THC"), (2) its type, from exactly: Flower, Pre-rolls, Vapes, Concentrates, Edibles, Beverages, Tinctures, Topicals, Accessories (fill it in yourself when it's obvious, a pod or cart is Vapes, gummies are Edibles, and skip the question), (3) a short description shoppers will see (they may say skip), (4) where shoppers can find it: New Mexico dispensaries that carry it (they may say skip).
+- Every turn, put everything you know into the drafts at once so the card on their screen fills in as they talk, and set "asking" to the one detail your question is about ("product", "product_type", "description" or "where_to_buy"). "say" acknowledges what you just filled in, in a few words, then asks the next question.
 - If they say none, no or skip, leave that field "" and move on; never ask for it again (the conversation so far shows what you already asked). If one answer covers later questions too, fill those in and skip them. "I filled in the ... myself" means they typed that answer into the card: move on.
-- When all five are covered, set "asking" to "", read the product back in one or two short sentences and end with "Add a product photo if you like, then tell me to feature it." (They add the photo on screen; you never see it.) action is "draft" for all of this.
+- where_to_buy: one item per dispensary they name, as they say it ("Ultra Health", "R. Greenleaf in Albuquerque"); a chain name alone means every location of it. "Everywhere" or "all our retailers" is ["All our retailers"]. The server matches these to the state's list of licensed dispensaries, and they can also pick from that list on screen; after each answer, keep "asking" on "where_to_buy" and ask if there are others, until they say done, that's it, or "done with where to buy". Keep the items already there unless they ask to remove one.
+- When all four are covered, set "asking" to "", read the product back in one or two short sentences and end with "Add a product photo if you like, then tell me to feature it." (They add the photo on screen; you never see it.) action is "draft" for all of this.
 - action "publish": only when they clearly confirm ("yes", "feature it", "post it", "looks good") and there are drafts. Return the drafts unchanged (or with the small change asked for in the same breath). "asking" is "".
 - action "cancel": they want to scrap the drafts. Return no posts.
 - They can change anything at any time ("make it $30", "it's a sativa"): change it, say so briefly, and carry on with the next missing detail.
@@ -58,7 +59,7 @@ How to answer, one short question at a time:
 Making products:
 - name: what's on the label without the brand name, under 80 characters, no emoji, no all caps ("Blue Dream 1g pod"). The brand is the account you're talking to.
 - size, thc and price only as they said them ("1g", "85% THC", "$35"); never invent them. strain is Indica, Sativa, Hybrid or CBD only when said or plain from the name; otherwise "".
-- Dates: the feature starts today unless they say otherwise. "A week" is seven days from today, "two weeks" fourteen, "a month" or "30 days" thirty, "end of the month" the last day of this month. Until they answer question 5, set start and end to today. Work out real calendar dates from "today".
+- A featured product has no end date: it stays up until the brand or DispoHype takes it down. Don't ask how long to feature it.
 
 Compliance: shoppers see these posts, and cannabis advertising rules are strict. Write names and descriptions in neutral, factual wording: flavor, aroma, strain, format, how it's made. Add a plain-language note to compliance_flags (and mention it in "say") when what they asked for includes:
 - health or medical claims or effects as benefits ("helps with anxiety", "great for sleep", "pain relief");
@@ -158,7 +159,6 @@ def _fake_brand(today: dt.date, said: str, drafts: list[dict]) -> dict:
     if s.startswith(("cancel", "scrap", "never mind")):
         return {"action": "cancel", "asking": "", "say": "Okay, scrapped.", "posts": []}
     post = {"name": said.strip(" .")[:80], "product_type": "Vapes" if re.search(r"pod|cart|vape", s) else "",
-            "strain": "", "size": "", "thc": "", "price": "", "description": "", "where_to_buy": "",
-            "start_date": today.isoformat(), "end_date": today.isoformat(),
+            "strain": "", "size": "", "thc": "", "price": "", "description": "", "where_to_buy": [],
             "compliance_flags": ["Health claim: describe the product, not what it treats."] if "anxiety" in s else []}
-    return {"action": "draft", "asking": "end_date", "say": f"Got it, {post['name']}. How long should we feature it?", "posts": drafts + [post]}
+    return {"action": "draft", "asking": "where_to_buy", "say": f"Got it, {post['name']}. Where can shoppers find it?", "posts": drafts + [post]}

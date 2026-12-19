@@ -13,6 +13,7 @@ import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 PANEL = HERE.parent / "panel.html"
+NM = HERE.parent / "data" / "nm_dispensaries.json"      # New Mexico's licensed dispensaries, for the brand demo
 ONLINE = "https://claude.ai/artifact/4RepZhZvzEVff9SVHqf9ps"
 ONLINE_BRAND = "https://claude.ai/artifact/DXXF8cKjwV5NYgWXeVZHo5"
 BANNER = ('<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;'
@@ -40,7 +41,8 @@ def build_one(mock: str, out: str, page: str, online: str, title: str, banner: s
     demo = once(panel, '<html lang="en">', f'<html lang="en"{attrs}>')
     demo = once(demo, "<title>Post a deal · DispoHype</title>", f"<title>{title} · DispoHype (demo)</title>")
     demo = once(demo, "<body>\n", "<body>\n" + BANNER.replace("{text}", banner))
-    demo = once(demo, "<script>\n(() => {", "<script>\n" + (HERE / mock).read_text() + "</script>\n<script>\n(() => {")
+    data = f"window.__NM_DISPENSARIES = {NM.read_text().strip()};\n" if mode == "brand" and NM.exists() else ""
+    demo = once(demo, "<script>\n(() => {", "<script>\n" + data + (HERE / mock).read_text() + "</script>\n<script>\n(() => {")
     (HERE / out).write_text(demo)
     art = once(demo, f"<title>{title} · DispoHype (demo)</title>", f"<title>{title} · DispoHype demo</title>\n" + search)
     i = art.rindex("</body>")

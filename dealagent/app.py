@@ -98,7 +98,11 @@ def _kind(s: dict):
 
 
 def _drafts(raw, kind=posts) -> list[dict]:
-    return [p for p in (kind.shape(x) for x in (raw if isinstance(raw, list) else [])[:kind.MAX_POSTS]) if p]
+    out = [p for p in (kind.shape(x) for x in (raw if isinstance(raw, list) else [])[:kind.MAX_POSTS]) if p]
+    if kind is products:                    # "Ultra Health" -> each Ultra Health on the state's list
+        for p in out:
+            p["where_to_buy"] = products.match_where(p["where_to_buy"])
+    return out
 
 
 def _images(raw) -> list[str]:
@@ -197,6 +201,14 @@ def demo():
 def me(request: Request):
     s = _session(request)
     return {"store": s["n"], "mode": "brand" if s.get("k") == "brand" else "store", "server_listening": config.have_stt(), "connected": config.have_bubble()}
+
+
+@app.get("/api/dispensaries")
+def dispensaries(request: Request):
+    """The licensed New Mexico dispensaries a brand can pick for "where to buy"."""
+    _session(request)
+    return {"dispensaries": [{"label": products.label(r), "name": r["name"], "city": r.get("city", ""),
+                              "address": r.get("address", "")} for r in products.dispensaries()]}
 
 
 @app.post("/api/talk")

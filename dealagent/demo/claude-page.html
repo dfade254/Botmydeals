@@ -116,6 +116,17 @@
   input.title:focus { padding: 6px 10px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
   .grid .full { grid-column: 1 / -1; }
+  /* where-to-buy picker (brands) */
+  .picker { display: grid; gap: 8px; width: 100%; }
+  .picker .results { display: grid; gap: 6px; }
+  .picker .results:empty { display: none; }
+  .pick { text-align: left; background: #0a0a0a; color: var(--text); border: 1.5px solid var(--line); border-radius: 10px;
+          padding: 8px 11px; cursor: pointer; font: 600 14px var(--font); }
+  .pick small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .pick.bulk { border-color: var(--line-green); color: var(--green); }
+  .pick:hover { border-color: var(--green); }
+  .picker .none { color: var(--muted); font-size: 13px; }
+  .day.on.rm::after { content: " ×"; }
   label { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
           color: var(--muted); margin-bottom: 5px; }
   input[type=date], input[type=time] { color-scheme: dark; }
@@ -455,7 +466,7 @@
   const saved = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };   // storage can be blocked in embedded frames
   const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-  const S = { posts: [], lastSay: "", transcript: [], history: [], asking: "", busy: false, serverListening: false,
+  const S = { posts: [], lastSay: "", transcript: [], history: [], asking: "", busy: false, serverListening: false, disp: [],
               speak: saved.get("dh_speak") !== "0" };
   const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
@@ -525,14 +536,13 @@
       first: "product", h1: ["Say the product.", "We feature it."], idle: "Tap and tell me the product", verb: "Feature", yes: "Yes, feature it",
       lede: ["Featured products in seconds.", " Tap the mic, tell us about the product like you'd pitch a budtender, then say “feature it.”"],
       again: "Feature another →", posted: "Done. It's featured on DispoHype.", photo: "Add a product photo", title: "Feature a product",
-      steps: [["product", "Product"], ["product_type", "Type"], ["description", "Details"], ["where_to_buy", "Where to buy"], ["end_date", "Featured until"], ["photo", "Photo"]],
+      steps: [["product", "Product"], ["product_type", "Type"], ["description", "Details"], ["where_to_buy", "Where to buy"], ["photo", "Photo"]],
       pick: { step: "product_type", field: "product_type", list: TYPES, multi: false },
       info: now => ({
         product: ["What are you featuring?", "Like “Blue Dream 1 gram pod, 85% THC, thirty-five dollars.”", []],
         product_type: ["What type is it?", "Tap one, or say it.", []],
         description: ["Describe it for shoppers", "Flavor, aroma, strain, how it's made. Skip health benefits; those can't be advertised.", ["Skip"]],
-        where_to_buy: ["Where can shoppers find it?", "Name the dispensaries, or tap one.", ["All our retailers", "Online at our site", "Skip"]],
-        end_date: ["How long should we feature it?", "Tap one, or say a date.", ["1 week", "2 weeks", "End of the month", "30 days"]],
+        where_to_buy: ["Where can shoppers find it?", "Say the dispensaries, or search New Mexico's licensed dispensaries below. Type a city to add every store there.", []],
         photo: ["Add a product photo", "A clear shot of the product or its packaging. Featured products with a photo stand out.", []],
       })[now],
       card: brandCard,
@@ -540,6 +550,7 @@
   };
   let M = MODES[document.documentElement.dataset.mode === "brand" ? "brand" : "store"];
   function applyMode() {
+    if (M === MODES.brand) loadDispensaries();
     $("h1").replaceChildren(M.h1[0], el("span", { textContent: M.h1[1] }));
     $("lede").replaceChildren(el("b", { textContent: M.lede[0] }), M.lede[1]);
     $("again").textContent = M.again; document.title = M.title + " · DispoHype";
@@ -576,6 +587,11 @@
       $("chips").replaceChildren(
         Object.assign(el("button", { className: "chip go", type: "button", textContent: "📷 Upload photo" }), { onclick: () => pickPhoto(p) }),
         Object.assign(el("button", { className: "chip", type: "button", textContent: "Skip" }), { onclick: () => { S.photoSkip = true; render(); } }));
+    } else if (now === "where_to_buy" && p) {
+      const none = !(p.where_to_buy || []).length;
+      $("chips").replaceChildren(wherePicker(p, "pk-step"),
+        Object.assign(el("button", { className: "chip go", type: "button", textContent: none ? "Skip" : "Done →" }),
+          { onclick: () => send(none ? "none" : "Done with where to buy.") }));
     } else if (now === M.pick.step && p) {
       $("chips").replaceChildren(...M.pick.list.map(c => pickChip(p, c, "chip cat")),
         ...(M.pick.multi ? [Object.assign(el("button", { className: "chip go", type: "button", textContent: "Done →" }),
@@ -656,6 +672,52 @@
     ]);
   }
 
+  // ----- where to buy: New Mexico's licensed dispensaries, searchable; a city or chain adds all its stores -----
+  const EVERYWHERE = "All our retailers";
+  const pickQ = {};
+  let pickFocus = null, dispLoad = null;
+  function loadDispensaries() {
+    dispLoad = dispLoad || api("/api/dispensaries").then(r => { S.disp = r.dispensaries || []; render(); }).catch(() => { dispLoad = null; });
+  }
+  function wherePicker(p, id) {
+    const sel = Array.isArray(p.where_to_buy) ? p.where_to_buy : (p.where_to_buy = []);
+    const set = list => { p.where_to_buy = list; pickQ[id] = ""; pickFocus = id; render(); };
+    const add = labels => set(sel.filter(v => v !== EVERYWHERE).concat(labels.filter(l => !sel.includes(l))));
+    const chosen = el("div", { className: "days" });
+    const many = sel.length > 12 && !S.showAllWhere;
+    (many ? sel.slice(0, 12) : sel).forEach(v => chosen.append(Object.assign(
+      el("button", { className: "day on rm", type: "button", textContent: v, title: "Remove" }), { onclick: () => set(sel.filter(x => x !== v)) })));
+    if (many) chosen.append(Object.assign(el("button", { className: "day", type: "button", textContent: `+ ${sel.length - 12} more` }),
+      { onclick: () => { S.showAllWhere = true; render(); } }));
+    if (!sel.includes(EVERYWHERE)) chosen.append(Object.assign(el("button", { className: "day", type: "button", textContent: EVERYWHERE }),
+      { onclick: () => set([EVERYWHERE]) }));
+    if (sel.length > 1) chosen.append(Object.assign(el("button", { className: "day", type: "button", textContent: "Clear" }), { onclick: () => set([]) }));
+    const input = el("input", { type: "search", id, value: pickQ[id] || "", autocomplete: "off", enterKeyHint: "done",
+      placeholder: S.disp.length ? `Search ${S.disp.length} NM dispensaries or a city` : "Search dispensaries" });
+    const results = el("div", { className: "results" });
+    let first = null;
+    const show = () => {
+      const q = input.value.trim().toLowerCase(); pickQ[id] = input.value; results.replaceChildren(); first = null;
+      if (q.length < 2) return;
+      const hits = S.disp.filter(d => !sel.includes(d.label) && `${d.name} ${d.city} ${d.address}`.toLowerCase().includes(q));
+      const city = S.disp.filter(d => d.city.toLowerCase() === q && !sel.includes(d.label));
+      if (city.length > 1) results.append(Object.assign(el("button", { className: "pick bulk", type: "button", textContent: `＋ Add all ${city.length} in ${city[0].city}` }),
+        { onclick: () => add(city.map(d => d.label)) }));
+      const chains = {}; hits.forEach(d => (chains[d.name] = chains[d.name] || []).push(d));
+      Object.values(chains).filter(g => g.length > 1).slice(0, 2).forEach(g => results.append(Object.assign(
+        el("button", { className: "pick bulk", type: "button", textContent: `＋ Add all ${g.length} ${g[0].name} locations` }), { onclick: () => add(g.map(d => d.label)) })));
+      hits.slice(0, 8).forEach(d => {
+        const b = el("button", { className: "pick", type: "button" }, [d.label, el("small", { textContent: d.address })]);
+        b.onclick = () => add([d.label]); results.append(b); first = first || d.label;
+      });
+      if (!hits.length && !city.length) results.append(el("div", { className: "none", textContent: S.disp.length ? "Not on the state's list. Press Enter to add it as typed." : "Press Enter to add it." }));
+    };
+    input.addEventListener("input", show);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); const v = input.value.trim(); if (v.length > 1) add([first || v]); } });
+    show();
+    return el("div", { className: "picker" }, [chosen, input, results]);
+  }
+
   function brandCard(p, idx, ask) {
     const types = el("div", { className: "days" });
     TYPES.forEach(c => types.append(pickChip(p, c, "day")));
@@ -669,8 +731,7 @@
         field(p, "size", "Size"), field(p, "thc", "Potency"),
         field(p, "price", "Price (optional)", "text", "full"),
         field(p, "description", "Description", "area", "full", ask),
-        field(p, "where_to_buy", "Where to buy", "text", "full", ask),
-        field(p, "start_date", "Featured from", "date"), field(p, "end_date", "Featured until", "date", "", ask),
+        el("div", { className: "full" + (ask === "where_to_buy" ? " asking" : "") }, [el("label", { textContent: "Where to buy" }), wherePicker(p, "pk-card-" + idx)]),
       ]),
     ]);
   }
@@ -683,12 +744,13 @@
       box.append(card);
     });
     renderStep();
+    if (pickFocus) { const f = $(pickFocus); pickFocus = null; if (f) f.focus(); }
     $("post").classList.toggle("on", S.posts.length > 0);
     $("post").textContent = S.posts.length > 1 ? `${M.verb} all ${S.posts.length}` : `${M.verb} it`;
   }
 
   function showDone(pub) {
-    S.posts = []; S.asking = ""; S.history = []; S.photoSkip = false; render();
+    S.posts = []; S.asking = ""; S.history = []; S.photoSkip = false; S.showAllWhere = false; render();
     const list = $("doneList"); list.replaceChildren();
     (pub.results || []).forEach(r => list.append(el("li", { className: r.review ? "rv" : "",
       textContent: (r.posted ? "✓ " : "✗ ") + r.title + (r.review ? " (DispoHype will review it first)" : r.posted ? "" : " (didn't go through, try again)") })));

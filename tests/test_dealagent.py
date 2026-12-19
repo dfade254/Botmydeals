@@ -204,12 +204,24 @@ def test_brand_session_features_products_through_their_own_workflow(monkeypatch)
 
     monkeypatch.setattr(appmod.bubble, "create_post", fake_create)
     r = C.post("/api/talk", json={"said": "Blue Dream 1g pod"}, headers=h).json()
-    assert r["action"] == "draft" and r["asking"] == "end_date" and r["posts"][0]["product_type"] == "Vapes"
-    d = dict(r["posts"][0], end_date=(today() + dt.timedelta(days=14)).isoformat(), price="$35", product_type="Candy")
+    assert r["action"] == "draft" and r["asking"] == "where_to_buy" and r["posts"][0]["product_type"] == "Vapes"
+    assert "end_date" not in r["posts"][0]                      # featured products don't expire
+    d = dict(r["posts"][0], price="$35", product_type="Candy", where_to_buy=["All our retailers"])
     pub = C.post("/api/publish", json={"posts": [d]}, headers=h).json()
     assert pub["ok"] and pub["results"][0]["title"] == "Blue Dream 1g pod"
     wf, body = sent[0]
     assert wf == appmod.config.BUBBLE_WF_PRODUCT and body["brand"] == "brand9" and body["price"] == "$35"
-    assert body["product_type"] == "" and body["featured_until"].endswith("-07:00") and "store" not in body
+    assert body["product_type"] == "" and body["where_to_buy"] == ["All our retailers"] and "store" not in body
+    assert not any(k.startswith("featured_") for k in body)
     # a store's draft shape doesn't pass as a product
     assert products.clean({"title": "20% off"}, today())[1] == "it needs a product name"
+
+
+def test_where_to_buy_matches_the_state_list():
+    rows = [{"name": "Sample Shop", "city": "Albuquerque"}, {"name": "Sample Shop", "city": "Santa Fe"},
+            {"name": "Test Store Two", "city": "Las Cruces"}]
+    m = products.match_where
+    assert m(["sample shop"], rows) == ["Sample Shop — Albuquerque", "Sample Shop — Santa Fe"]     # a chain: every location
+    assert m(["Sample Shop in Santa Fe", "test store two"], rows) == ["Sample Shop — Santa Fe", "Test Store Two — Las Cruces"]
+    assert m(["Test Store Two — Las Cruces", "Corner Shop"], rows) == ["Test Store Two — Las Cruces", "Corner Shop"]  # unknown kept as said
+    assert m(["test store two", "everywhere"], rows) == ["All our retailers"]
