@@ -16,12 +16,16 @@ PANEL = HERE.parent / "panel.html"
 NM = HERE.parent / "data" / "nm_dispensaries.json"      # New Mexico's licensed dispensaries, for the brand demo
 ONLINE = "https://claude.ai/artifact/4RepZhZvzEVff9SVHqf9ps"
 ONLINE_BRAND = "https://claude.ai/artifact/DXXF8cKjwV5NYgWXeVZHo5"
+ONLINE_FINDER = "https://claude.ai/artifact/GZqa3HNTtGi6Y66stG5dB4"
 BANNER = ('<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;'
           'letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">'
           '{text}</div>\n')
 SEARCH_BRAND = ('<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for cannabis brands. Tap the mic '
-                'or type a product, and the assistant asks for its type, a description, where to buy it and how long to feature it, '
+                'or type a product, and the assistant asks for its type, a description and where to buy it from a list of New Mexico dispensaries, '
                 'filling in an editable product card with a photo, then features it when you say yes. Dark black and neon green.">')
+SEARCH_FINDER = ('<meta name="claude:search" content="A phone-sized demo of DispoHype deal search for shoppers. Tap the mic or type '
+                 'what you want, like flower deals in Albuquerque or pre-rolls near me, and matching coupons appear with filter chips '
+                 'you can tap. Sample stores only. Dark black and neon green.">')
 SEARCH = ('<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for dispensaries. Tap the mic '
           'or type a deal, and the assistant asks for a description, fine print and when it expires, filling in an '
           'editable deal card as you answer, then posts it when you say yes. Dark black and neon green, like a voice assistant.">')
@@ -42,6 +46,11 @@ def build_one(mock: str, out: str, page: str, online: str, title: str, banner: s
     demo = once(demo, "<title>Post a deal · DispoHype</title>", f"<title>{title} · DispoHype (demo)</title>")
     demo = once(demo, "<body>\n", "<body>\n" + BANNER.replace("{text}", banner))
     data = f"window.__NM_DISPENSARIES = {NM.read_text().strip()};\n" if mode == "brand" and NM.exists() else ""
+    if mode == "shopper":
+        import json, sys
+        sys.path.insert(0, str(HERE.parent.parent))
+        from dealagent import samples
+        data = f"window.__SAMPLE_DEALS = {json.dumps(samples.for_demo())};\n"
     demo = once(demo, "<script>\n(() => {", "<script>\n" + data + (HERE / mock).read_text() + "</script>\n<script>\n(() => {")
     (HERE / out).write_text(demo)
     art = once(demo, f"<title>{title} · DispoHype (demo)</title>", f"<title>{title} · DispoHype demo</title>\n" + search)
@@ -54,8 +63,10 @@ def build() -> None:
               "Demo · tap the mic or type “20% off all Stiiizy pods”", SEARCH)
     build_one("mock-brand.js", "dispohype-brand-demo.html", "claude-brand-page.html", ONLINE_BRAND, "Feature a product",
               "Brand demo · tap the mic or type “Blue Dream 1 gram pod, 85% THC”", SEARCH_BRAND, "brand")
+    build_one("mock-shopper.js", "dispohype-deal-finder-demo.html", "claude-finder-page.html", ONLINE_FINDER, "Find a deal",
+              "Shopper demo · sample stores · try “flower deals in Albuquerque”", SEARCH_FINDER, "shopper")
 
 
 if __name__ == "__main__":
     build()
-    print("built the store and brand demo pages")
+    print("built the store, brand and shopper demo pages")

@@ -241,3 +241,55 @@ Initialize it with a real Brand's unique id. The response is the same `url` and 
 **The dispensary list.** The picker uses `dealagent/data/nm_dispensaries.json` on the agent's server: a list of `{"name", "city", "address"}` for New Mexico's licensed retailers. Replace that file to update it. Later it can come from DispoHype's own Store records instead, so a pick links straight to the store's page. Add the Needs review ones to the admin `post-review` page next to posts.
 
 **Server setting.** The agent calls `dealagent_create_product` by default. Set `BUBBLE_WF_PRODUCT` on the server only if you name the workflow differently.
+
+## Shoppers: find deals by voice
+
+The same panel has a third version for shoppers. Someone taps the mic and says what they want ("flower deals in Albuquerque", "pre-rolls near me", "what's on at Sample Shop this weekend"). Claude turns that into search filters, and the matching live deals appear as coupons. The filters show as chips the shopper can tap off, and tapping a chip searches again without calling Claude.
+
+**1. Give each Post its store's name and place.** The search reads posts through Bubble's Data API, which can't follow a link to the Store. So copy these onto every Post when it's created. In `dealagent_create_post`, step 1 (Create a new Post), set them from the `store` parameter:
+
+| Field on Post | Type | Set it to |
+|---|---|---|
+| `store_name` | text | `store's name` |
+| `city` | text | `store's city` |
+| `lat` | number | `store's address:lat` (needs a geographic address field on Store) |
+| `lng` | number | `store's address:lng` |
+
+Without `lat` and `lng`, "near me" still works, but those deals come last because they have no distance. Fill the four fields on posts that already exist with a one-time **bulk workflow** (Data tab, select all Posts, run a workflow that copies them from the store).
+
+**2. Turn on the Data API for Post.** Go to Settings, then API, tick **Enable Data API**, and tick **Post**. The agent reads with the same `BUBBLE_API_TOKEN`. The privacy rule from Step 1 (everyone can read Live posts) is enough. Keep `transcript` and `review_notes` hidden. The agent asks only for posts whose `ends_at` is in the future, shows only Live ones, and keeps them for a minute, so a busy page costs Bubble one read a minute.
+
+**3. API Connector.** In the **DispoHype Deal Agent** API, add a third call:
+
+- **Name:** `Start shopper session`, used as an **Action**, `POST` `AGENT_URL/api/session`.
+- **Body:**
+
+```json
+{"account_type": "shopper", "timezone": "America/Denver"}
+```
+
+It needs no store or user, so anyone can use it, logged in or not. The response is the same `url` and `expires_at`.
+
+**4. Page `find-deals`** (or a section on the home page):
+
+1. Add an **HTML element** with the iframe below.
+2. **When Page is loaded**, run **Start shopper session** and save the `url` to a custom state.
+3. Set the iframe's `src` to that state.
+
+```html
+<iframe src="[url]" allow="microphone; autoplay; geolocation" style="width:100%;height:100vh;border:0"></iframe>
+```
+
+`geolocation` is what lets "near me" ask the shopper for their location. If they say no, the panel tells them to pick a city instead.
+
+**5. The deal page.** Each coupon's **Get this deal →** button opens `https://dispohype.com/deal/<the Post's unique id>`. Make a `deal` page whose type is Post, or set `DEAL_URL` on the server to your own pattern (with `{id}` where the id goes).
+
+**Server settings (only if yours differ):**
+
+- `BUBBLE_DATA_BASE`: the Data API address. By default it's `BUBBLE_WF_BASE` with `/wf` changed to `/obj`.
+- `BUBBLE_DEAL_TYPE`: the data type's name in the Data API (`post`).
+- `DEAL_URL`
+- `SHOPPER_MONTHLY_USD`: the spending cap for all shoppers together each month ($50).
+- `SHOPPER_TZ`: `America/Denver`.
+
+Each shopper IP can ask 15 questions a minute and 150 a day. Tapping filter chips doesn't count toward that limit.

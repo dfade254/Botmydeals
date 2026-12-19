@@ -24,6 +24,10 @@ BUBBLE_WF_BASE = os.environ.get("BUBBLE_WF_BASE", "").rstrip("/")
 BUBBLE_WF_NAME = os.environ.get("BUBBLE_WF_NAME", "dealagent_create_post")
 BUBBLE_WF_PRODUCT = os.environ.get("BUBBLE_WF_PRODUCT", "dealagent_create_product")   # brands' featured products
 BUBBLE_API_TOKEN = os.environ.get("BUBBLE_API_TOKEN", "")
+# Shoppers: live deals are read through Bubble's Data API (.../api/1.1/obj), and each coupon links to the deal's page.
+BUBBLE_DATA_BASE = os.environ.get("BUBBLE_DATA_BASE", BUBBLE_WF_BASE[:-3] + "/obj" if BUBBLE_WF_BASE.endswith("/wf") else "").rstrip("/")
+BUBBLE_DEAL_TYPE = os.environ.get("BUBBLE_DEAL_TYPE", "post")
+DEAL_URL = os.environ.get("DEAL_URL", "https://dispohype.com/deal/{id}")
 
 # Pages allowed to show the panel in an iframe.
 EMBED_ORIGINS = os.environ.get("DEALAGENT_EMBED_ORIGINS",
@@ -37,6 +41,8 @@ DEEPGRAM_API_KEY = os.environ.get("DEEPGRAM_API_KEY", "")
 # Spending caps in US dollars per calendar month. When one is reached, the agent pauses.
 STORE_MONTHLY_USD = float(os.environ.get("STORE_MONTHLY_USD", "10"))
 GLOBAL_MONTHLY_USD = float(os.environ.get("GLOBAL_MONTHLY_USD", "150"))
+SHOPPER_MONTHLY_USD = float(os.environ.get("SHOPPER_MONTHLY_USD", "50"))   # all shoppers' questions together
+SHOPPER_TZ = os.environ.get("SHOPPER_TZ", "America/Denver")   # where the deals are: New Mexico
 PRICE = {
     "models": {
         "claude-opus-5-5": {"in": 4 / 1e6, "out": 20 / 1e6},

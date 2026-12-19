@@ -225,3 +225,50 @@ def test_where_to_buy_matches_the_state_list():
     assert m(["Sample Shop in Santa Fe", "test store two"], rows) == ["Sample Shop — Santa Fe", "Test Store Two — Las Cruces"]
     assert m(["Test Store Two — Las Cruces", "Corner Shop"], rows) == ["Test Store Two — Las Cruces", "Corner Shop"]  # unknown kept as said
     assert m(["test store two", "everywhere"], rows) == ["All our retailers"]
+
+
+def shopper_panel():
+    r = C.post("/api/session", json={"account_type": "shopper", "timezone": "America/Denver"}, headers=KEY)
+    assert r.status_code == 200
+    return {"Authorization": "Bearer " + r.json()["url"].split("#t=")[1]}
+
+
+def test_shopper_asks_and_gets_matching_coupons(monkeypatch):
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)
+    h = shopper_panel()
+    assert C.get("/api/me", headers=h).json()["mode"] == "shopper"
+    r = C.post("/api/find", json={"said": "flower deals in Albuquerque"}, headers=h).json()
+    assert r["filters"]["city"] == "Albuquerque" and r["filters"]["categories"] == ["Flower"]
+    assert r["deals"] and all(d["city"] == "Albuquerque" and "Flower" in d["categories"] for d in r["deals"])
+    assert all("lat" not in d for d in r["deals"])           # coupons carry what the card shows, not store coordinates
+    # Shoppers can only search.
+    assert C.post("/api/talk", json={"said": "20% off"}, headers=h).status_code == 403
+    assert C.post("/api/publish", json={"posts": []}, headers=h).status_code == 403
+
+
+def test_near_me_asks_for_location_then_sorts_by_distance(monkeypatch):
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)
+    h = shopper_panel()
+    r = C.post("/api/find", json={"said": "pre-rolls near me"}, headers=h).json()
+    assert r["filters"]["near_me"] and r["need_location"]
+    abq = {"lat": 35.0844, "lng": -106.6504}
+    s = C.post("/api/search", json={"filters": r["filters"], "here": abq}, headers=h).json()
+    miles = [d["miles"] for d in s["deals"]]
+    assert miles and miles == sorted(miles)
+    # A tapped-off filter searches again without Claude, and junk filters are cleaned.
+    s = C.post("/api/search", json={"filters": {"categories": ["Flower", "Nope"], "kind": "party"}}, headers=h).json()
+    assert s["filters"]["categories"] == ["Flower"] and s["filters"]["kind"] == ""
+
+
+def test_search_skips_expired_and_matches_the_weekend():
+    from dealagent import finder
+    today = dt.date(2026, 12, 16)                         # a Wednesday
+    deals = [{"title": "Old", "ends_at": "2026-12-15", "categories": []},
+             {"title": "Sat only", "starts_at": "2026-12-19", "ends_at": "2026-12-19", "categories": []},
+             {"title": "Every Wed", "ends_at": "2027-01-30", "repeat_days": "Wed", "categories": []}]
+    f = dict(finder.EMPTY)
+    assert [d["title"] for d in finder.search(deals, f, today)] == ["Sat only", "Every Wed"]
+    f["when"] = "this_weekend"
+    assert [d["title"] for d in finder.search(deals, f, today)] == ["Sat only"]
+    f["when"] = "today"
+    assert [d["title"] for d in finder.search(deals, f, today)] == ["Every Wed"]

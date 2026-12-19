@@ -9,7 +9,7 @@ import datetime as dt
 import json
 import re
 
-from . import config, posts, products, store
+from . import config, finder, posts, products, store
 
 SYSTEM = """You are the posting assistant for dispensaries listed on DispoHype, a site where shoppers find dispensary deals and events. A staff member at one store talks to you, often hurriedly and by voice, so the transcript may have recognition slips (brand names especially). Turn what they say into posts, read them back briefly, and publish only when they confirm.
 
@@ -67,6 +67,23 @@ Compliance: shoppers see these posts, and cannabis advertising rules are strict.
 - language that encourages overconsumption or impairment;
 - free cannabis or giveaways of cannabis.
 Don't refuse: flag it, write it in compliant wording where you can, and let them decide. Posts with flags go to DispoHype for review before they show."""
+
+SYSTEM_SHOPPER = """You help shoppers on DispoHype, a site listing New Mexico dispensary deals and events, find deals. They talk or type, often casually ("cheap flower in Albuquerque", "anything near me today", "what's at Sample Shop", "pre-roll deals this weekend"). Turn what they ask into search filters; the site runs the search and shows the matching coupons under your answer.
+
+Filters:
+- categories: only from exactly Flower, Concentrates, Pre-rolls, In-store deal, Online deal, Raffles, Gift card. Wax, shatter, rosin, dabs, live resin → Concentrates. Joints → Pre-rolls. Buds, eighths, ounces, shake → Flower. Pickup or order ahead → Online deal. Giveaways or drawings → Raffles.
+- keywords: product words that aren't a category, to match in deal titles: "edibles", "gummies", "vape", "cart", "eighth", a strain or brand. Keep them short and singular-agnostic. Don't put cities, stores or "deal" in keywords.
+- city: a New Mexico city they name, spelled properly (Albuquerque, Santa Fe, Las Cruces, Rio Rancho, Roswell, Farmington, Taos, and so on). "ABQ" or "Burque" is Albuquerque.
+- near_me: true for "near me", "close by", "around here", "nearby"; radius_miles if they give a distance.
+- store: a dispensary they name. kind: "event" for events, pop-ups and raffles happening at a time; "deal" if they only want deals; else "".
+- when: "today", "tomorrow" or "this_weekend" if they say so; else "".
+
+How to answer:
+- Return the full filters every time. A follow-up changes the current filters ("what about Santa Fe" swaps the city and keeps the rest; "any edibles?" adds a keyword; "start over" or a new unrelated ask clears them). The current filters are given to you.
+- "say": one short sentence for the voice to read, like "Here are flower deals in Albuquerque." Don't list deals or promise how many there are; the page shows them.
+- If they want deals near them, set near_me and say "Here's what's closest to you." The page asks the phone for its location. asking is "location" only if they asked for something near them and you have no city and they say location isn't working.
+- If the ask isn't about finding cannabis deals or events (medical advice, how much to take, anything else), answer in one sentence that you can only help find deals, and keep the filters as they are.
+- Never say a product treats or helps with a condition."""
 
 REFUSAL_SAY = "Sorry, I can't help with that one. Tell me the deal or event you'd like to post."
 _client = None
@@ -162,3 +179,42 @@ def _fake_brand(today: dt.date, said: str, drafts: list[dict]) -> dict:
             "strain": "", "size": "", "thc": "", "price": "", "description": "", "where_to_buy": [],
             "compliance_flags": ["Health claim: describe the product, not what it treats."] if "anxiety" in s else []}
     return {"action": "draft", "asking": "where_to_buy", "say": f"Got it, {post['name']}. Where can shoppers find it?", "posts": drafts + [post]}
+
+
+
+async def find(sess: dict, said: str, filters: dict, history: list[dict] | None = None) -> dict:
+    """A shopper's question -> {say, asking, filters}. The caller runs the search."""
+    now = dt.datetime.now(posts.tz(sess["z"]))
+    if config.FAKE:
+        return _fake_find(said, filters)
+    turns = "".join(f"- They asked: {h['said']}\n  You said: {h['say']}\n" for h in (history or []))
+    ctx = (f"Today: {now:%A %Y-%m-%d}\nConversation so far:\n{turns or '(none yet)'}\n"
+           f"Current filters: {json.dumps(filters)}\n\nThe shopper says:\n<said>\n{said}\n</said>")
+    resp = await client().beta.messages.create(
+        model=config.MODEL, max_tokens=2000,
+        system=[{"type": "text", "text": SYSTEM_SHOPPER, "cache_control": {"type": "ephemeral"}}],
+        messages=[{"role": "user", "content": ctx}],
+        output_config={"effort": config.EFFORT, "format": {"type": "json_schema", "schema": finder.REPLY_SCHEMA}},
+        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+    )
+    store.add_spend(sess["s"], "claude", _cost(resp.usage, resp.model))
+    if resp.stop_reason == "refusal":
+        return {"say": "Sorry, I can only help you find deals.", "asking": "", "filters": filters}
+    blocks = list(resp.content)
+    cut = max((i for i, b in enumerate(blocks) if getattr(b, "type", "") == "fallback"), default=-1)
+    try:
+        out = json.loads("".join(b.text for b in blocks[cut + 1:] if getattr(b, "type", "") == "text"))
+    except ValueError:
+        return {"say": "Sorry, I lost that one. Could you ask again?", "asking": "", "filters": filters}
+    return out if isinstance(out, dict) else {"say": "Sorry, I can only help you find deals.", "asking": "", "filters": filters}
+
+
+def _fake_find(said: str, filters: dict) -> dict:
+    """Offline stand-in for shopper questions."""
+    s, f = said.lower(), dict(finder.EMPTY)
+    f["categories"] = [c for c in posts.CATEGORIES if c.lower().rstrip("s") in s]
+    f["near_me"] = "near me" in s
+    for city in ("Albuquerque", "Santa Fe", "Las Cruces", "Rio Rancho", "Roswell", "Farmington", "Taos"):
+        if city.lower() in s:
+            f["city"] = city
+    return {"say": "Here's what I found.", "asking": "", "filters": f}

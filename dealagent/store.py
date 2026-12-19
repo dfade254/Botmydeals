@@ -45,7 +45,8 @@ def month_spend(store: str | None = None) -> float:
 
 
 def within_budget(store: str) -> bool:
-    return month_spend(store) < config.STORE_MONTHLY_USD and month_spend() < config.GLOBAL_MONTHLY_USD
+    cap = config.SHOPPER_MONTHLY_USD if store == "shoppers" else config.STORE_MONTHLY_USD
+    return month_spend(store) < cap and month_spend() < config.GLOBAL_MONTHLY_USD
 
 
 def published(key: str) -> str | None:

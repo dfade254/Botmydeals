@@ -115,6 +115,29 @@
   input.title:focus { padding: 6px 10px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
   .grid .full { grid-column: 1 / -1; }
+  /* shopper coupons */
+  .found { font: 400 22px/1 var(--display); text-transform: uppercase; margin: 6px 0 0; }
+  .found small { font: 600 13px var(--font); color: var(--muted); text-transform: none; margin-left: 8px; }
+  .coupon { position: relative; border: 1.5px dashed var(--line-green); border-radius: var(--radius); background: var(--card);
+            padding: 14px 16px 16px; overflow: hidden; }
+  .coupon::before, .coupon::after { content: ""; position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -9px;
+            border-radius: 50%; background: var(--bg); border: 1.5px dashed var(--line-green); }
+  .coupon::before { left: -10px; } .coupon::after { right: -10px; }
+  .coupon img { display: block; width: calc(100% + 32px); margin: -14px -16px 12px; aspect-ratio: 16 / 9; object-fit: cover; }
+  .cstore { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .cdisc { font: 400 34px/1 var(--display); color: var(--green); text-shadow: var(--glow); text-transform: uppercase; margin-top: 6px; }
+  .event .cdisc { color: var(--lime); text-shadow: none; }
+  .ctitle { font-weight: 800; font-size: 17px; margin-top: 4px; }
+  .cdesc { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .cmeta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .cmeta span { font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--text); }
+  .cget { display: inline-block; margin-top: 12px; background: var(--green); color: #031a09; font-weight: 800; text-decoration: none;
+          border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+  .chip.on.rm::after { content: " ×"; }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chiprow:empty { display: none; }
+  .chiplabel { width: 100%; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
   /* where-to-buy picker (brands) */
   .picker { display: grid; gap: 8px; width: 100%; }
   .picker .results { display: grid; gap: 6px; }
@@ -187,7 +210,7 @@
 <div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">Demo · tap the mic or type “20% off all Stiiizy pods”</div>
 <div class="wrap" id="app">
   <header>
-    <div class="eyebrow">Post by voice</div>
+    <div class="eyebrow" id="eyebrow">Post by voice</div>
     <div class="row">
       <div class="store" id="store">…</div>
       <button class="iconbtn" id="voice" title="Spoken replies on/off" aria-label="Spoken replies on/off"></button>
@@ -547,12 +570,21 @@
       card: brandCard,
     },
   };
-  let M = MODES[document.documentElement.dataset.mode === "brand" ? "brand" : "store"];
+  MODES.shopper = {
+    find: true, first: "", h1: ["Say what you want.", "We'll find the deal."], idle: "Tap and ask for a deal", verb: "Post", yes: "",
+    lede: ["Deals by voice.", " Ask like you'd ask a friend: “flower deals in Albuquerque” or “pre-rolls near me today.”"],
+    again: "", posted: "", photo: "", title: "Find a deal", steps: [], pick: { step: "" }, info: () => null, card: null,
+  };
+  let M = MODES[MODES[document.documentElement.dataset.mode] ? document.documentElement.dataset.mode : "store"];
   function applyMode() {
     if (M === MODES.brand) loadDispensaries();
+    if (M.find && S.deals === null) research();
     $("h1").replaceChildren(M.h1[0], el("span", { textContent: M.h1[1] }));
     $("lede").replaceChildren(el("b", { textContent: M.lede[0] }), M.lede[1]);
     $("again").textContent = M.again; document.title = M.title + " · DispoHype";
+    $("eyebrow").textContent = M.find ? "Find deals by voice" : "Post by voice";
+    $("typed").placeholder = M.find ? "Or type: flower deals in Albuquerque" : "Or type it…";
+    $("app").classList.toggle("shopper", !!M.find);
     if (!S.posts.length && !S.busy) status(M.idle, $("hint").textContent);
     render();
   }
@@ -569,6 +601,7 @@
 
   // ----- the step card under the mic -----
   function renderStep() {
+    if (M.find) return renderFinder();
     const p = S.posts[S.posts.length - 1];
     const now = S.asking || (!p ? M.first : !p.image && !S.photoSkip ? "photo" : "review");
     const ev = (p || {}).kind === "event";
@@ -735,7 +768,105 @@
     ]);
   }
 
+  // ----- shoppers: ask in plain words, filters show as chips, matching deals show as coupons -----
+  const NO_FILTERS = { categories: [], keywords: [], city: "", near_me: false, radius_miles: 0, store: "", kind: "", when: "" };
+  S.filters = { ...NO_FILTERS }; S.deals = null; S.here = null;
+  const WHEN_LABEL = { today: "Today", tomorrow: "Tomorrow", this_weekend: "This weekend" };
+  const QUICK_CITIES = ["Albuquerque", "Santa Fe", "Las Cruces", "Rio Rancho"];
+  function chipBtn(text, on, onclick, extra) {
+    const b = el("button", { className: "chip" + (on ? " on cat rm" : "") + (extra ? " " + extra : ""), type: "button", textContent: text });
+    b.onclick = onclick; return b;
+  }
+  function setFilters(change) { S.filters = { ...S.filters, ...change }; research(); }
+  function renderFinder() {
+    const f = S.filters, active = [];
+    f.categories.forEach(c => active.push(chipBtn(c, true, () => setFilters({ categories: f.categories.filter(x => x !== c) }))));
+    f.keywords.forEach(k => active.push(chipBtn(`“${k}”`, true, () => setFilters({ keywords: f.keywords.filter(x => x !== k) }))));
+    if (f.city) active.push(chipBtn(f.city, true, () => setFilters({ city: "" })));
+    if (f.near_me) active.push(chipBtn(f.radius_miles ? `Within ${f.radius_miles} mi` : "Near me", true, () => setFilters({ near_me: false, radius_miles: 0 })));
+    if (f.store) active.push(chipBtn(`At ${f.store}`, true, () => setFilters({ store: "" })));
+    if (f.kind) active.push(chipBtn(f.kind === "event" ? "Events" : "Deals only", true, () => setFilters({ kind: "" })));
+    if (f.when) active.push(chipBtn(WHEN_LABEL[f.when], true, () => setFilters({ when: "" })));
+    const quick = [];
+    if (!f.near_me) quick.push(chipBtn("📍 Near me", false, () => { S.filters = { ...S.filters, near_me: true, city: "" }; S.here ? research() : locate(); }));
+    if (!f.when) quick.push(chipBtn("Today", false, () => setFilters({ when: "today" })), chipBtn("This weekend", false, () => setFilters({ when: "this_weekend" })));
+    ["Flower", "Pre-rolls", "Concentrates", "Raffles", "Online deal", "In-store deal", "Gift card"].filter(c => !f.categories.includes(c))
+      .forEach(c => quick.push(chipBtn(c, false, () => setFilters({ categories: [...f.categories, c] }))));
+    const cities = f.city || f.near_me ? [] : QUICK_CITIES.map(c => chipBtn(c, false, () => setFilters({ city: c })));
+    $("steps").replaceChildren();
+    $("stepq").replaceChildren(el("small", { textContent: active.length ? "Showing" : "Ask, or tap" }), active.length ? "Your search" : "What are you looking for?");
+    $("stepex").textContent = active.length ? "Tap a filter to remove it, or ask for something else." : "Say a product, a city, a store, or “near me”.";
+    const clear = active.length > 1 ? [chipBtn("Clear all", false, () => { S.filters = { ...NO_FILTERS }; research(); })] : [];
+    $("chips").replaceChildren(
+      el("div", { className: "chiprow" }, [...active, ...clear]),
+      el("div", { className: "chiprow" }, [el("div", { className: "chiplabel", textContent: active.length ? "Add" : "Popular" }), ...quick]),
+      el("div", { className: "chiprow" }, cities.length ? [el("div", { className: "chiplabel", textContent: "Cities" }), ...cities] : []));
+    $("step").classList.remove("hide");
+  }
+  function dayText(v) {
+    if (!v) return "";
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T12:00" : v);
+    return isNaN(d) ? "" : d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+  function coupon(d) {
+    const today = new Date().toDateString(), ends = dayText(d.ends_at), starts = dayText(d.starts_at);
+    const endsToday = d.ends_at && new Date(/^\d{4}-\d{2}-\d{2}$/.test(d.ends_at) ? d.ends_at + "T12:00" : d.ends_at).toDateString() === today;
+    const meta = [];
+    if (d.kind === "event") meta.push(starts === ends || !starts ? ends : `${starts} – ${ends}`);
+    else meta.push(endsToday ? "Ends today" : `Ends ${ends}`);
+    if (d.repeat_days) meta.push(`Every ${d.repeat_days.split(",").join(", ")}`);
+    if (d.fine_print) meta.push(d.fine_print);
+    const where = [d.store_name, d.city].filter(Boolean).join(" · ") + (d.miles != null ? ` · ${d.miles} mi` : "");
+    const kids = [];
+    if (d.image) kids.push(el("img", { src: d.image, alt: "" }));
+    kids.push(el("div", { className: "cstore", textContent: where }),
+      el("div", { className: "cdisc", textContent: d.discount || (d.kind === "event" ? "Event" : "Deal") }),
+      el("div", { className: "ctitle", textContent: d.title }));
+    if (d.description) kids.push(el("div", { className: "cdesc", textContent: d.description }));
+    kids.push(el("div", { className: "cmeta" }, meta.map(t => el("span", { textContent: t }))));
+    kids.push(d.url ? el("a", { className: "cget", href: d.url, target: "_blank", rel: "noopener", textContent: "Get this deal →" })
+                    : el("div", { className: "cget", textContent: "Show this at the counter" }));
+    return el("div", { className: "coupon" + (d.kind === "event" ? " event" : "") }, kids);
+  }
+  function renderCoupons() {
+    renderFinder();
+    const box = $("cards"); box.replaceChildren();
+    if (S.deals === null) return;
+    const n = S.deals.length;
+    box.append(el("div", { className: "found" }, [n ? `${n} ${n === 1 ? "deal" : "deals"}` : "No deals match",
+      el("small", { textContent: n ? (S.filters.near_me && S.here ? "closest first" : "ending soonest first") : "Try removing a filter." })]));
+    S.deals.forEach(d => box.append(coupon(d)));
+  }
+  async function research() {
+    render();
+    try { const r = await api("/api/search", { filters: S.filters, here: S.filters.near_me ? S.here : null }); S.filters = r.filters; S.deals = r.deals; render(); }
+    catch (e) { status(e.message, "", true); }
+  }
+  function locate() {
+    if (!navigator.geolocation) return noLocation();
+    status("Finding you…", "Your phone may ask to share your location. Tap Allow.");
+    navigator.geolocation.getCurrentPosition(
+      pos => { S.here = { lat: pos.coords.latitude, lng: pos.coords.longitude }; status("Closest deals first", ""); research(); },
+      () => noLocation(), { timeout: 12000, maximumAge: 600000 });
+  }
+  function noLocation() {
+    S.filters = { ...S.filters, near_me: false };
+    status("Couldn't get your location", "Tap a city, or say one like “deals in Santa Fe”.", true); research();
+  }
+  async function shopperAsk(said) {
+    S.busy = true; mode("thinking"); status("Looking…");
+    try {
+      const r = await api("/api/find", { said, filters: S.filters, history: S.history.slice(-6), here: S.here });
+      S.history.push({ said, say: r.say || "" });
+      S.filters = r.filters; S.deals = r.deals; render(); say(r.say, said);
+      status(r.deals.length ? "Here you go" : "Nothing yet", r.deals.length ? "Ask for something else anytime." : "Try a nearby city or fewer filters.");
+      if (r.need_location) locate();
+    } catch (e) { status(e.message, "You can also type it below.", true); }
+    finally { S.busy = false; mode(""); }
+  }
+
   function render() {
+    if (M.find) return renderCoupons();
     const box = $("cards"); box.replaceChildren();
     S.posts.forEach((p, idx) => {
       const card = M.card(p, idx, idx === S.posts.length - 1 ? S.asking : "");
@@ -761,6 +892,7 @@
 
   async function send(said) {
     said = (said || "").trim(); if (!said || S.busy) return;
+    if (M.find) return shopperAsk(said);
     S.busy = true; mode("thinking"); status("Working on it…"); S.transcript.push(said); $("done").classList.remove("on");
     try {
       const r = await api("/api/talk", { said, posts: S.posts, last_say: S.lastSay, history: S.history.slice(-8),
