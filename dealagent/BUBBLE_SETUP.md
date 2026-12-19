@@ -53,6 +53,7 @@ You need two values from whoever runs the agent service:
 | `start_time` | text, `HH:MM` 24-hour or empty |
 | `end_time` | text |
 | `fine_print` | text |
+| `image` | image (the feature photo; may be empty) |
 | `status` | PostStatus |
 | `review_notes` | text |
 | `source` | text |
@@ -91,10 +92,13 @@ Go to **Backend workflows**, click **New API workflow**, and name it exactly **`
 | `start_time` | text |
 | `end_time` | text |
 | `fine_print` | text |
+| `image` | image (sent only when they added a photo) |
 | `needs_review` | yes / no |
 | `review_notes` | text |
 | `transcript` | text |
 | `agent_key` | text |
+
+The feature photo arrives the way Bubble's Workflow API takes files, `{"filename": "deal-….jpg", "contents": "<base64>", "private": false}`, already shrunk to about 1280 px wide. Bubble stores it and the `image` field holds the uploaded file.
 
 The dates arrive as ISO 8601 timestamps with the store's time zone offset (e.g. `2026-12-20T14:00:00-07:00`). Bubble reads them as dates without any conversion.
 
@@ -156,6 +160,7 @@ New posts appear on their own in any list that searches Posts, because Bubble se
 ## Step 6: Showing posts and reviewing flagged ones
 
 - **On store pages and in deal feeds:** search Posts where `status = Live`, `ends_at > Current date/time` and `starts_at < Current date/time +(days) 1`. Then, if `repeat_days` is not empty, keep only posts whose `repeat_days` contains today's short weekday: `Current date/time:formatted as ddd`, which gives `Mon`, `Tue` and so on. Check this in your app's date format settings, because the agent sends exactly `Mon,Tue,Wed,Thu,Fri,Sat,Sun`.
+- **Feature image and categories:** in the deal card, show `image` when it is not empty (otherwise the store's logo). To filter the feed by category, add `categories contains [the chosen category]` to the search.
 - **Admin page `post-review`** (admins only): a list of Posts with `status = Needs review`. Show title, store, `review_notes` and `transcript`, with **Approve** (status → Live), **Edit** and **Reject** (status → Rejected) buttons. The agent flags health claims, content that appeals to minors, free cannabis giveaways, overconsumption language, and on-site consumption or driving.
 - **Optional:** send an email to the store when its post is approved or rejected.
 

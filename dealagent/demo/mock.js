@@ -127,7 +127,7 @@
     const when = p.start_date === p.end_date ? (ev ? `on ${fmt(p.start_date)}` : `today only, ${fmt(p.end_date)}`) : `${ev ? "until" : "expires"} ${fmt(p.end_date)}`;
     const fine = p.fine_print ? ` ${sentence(p.fine_print)}` : "";
     const flag = (p.compliance_flags || []).length ? " Heads up: I flagged some wording, so DispoHype will review it before it goes live." : "";
-    return `All set: ${p.title}, ${when}.${fine}${flag} Check the card, change anything you like, then say yes or tap Post.`;
+    return `All set: ${p.title}, ${when}.${fine}${flag} Add a feature image if you like, check the card, then say yes or tap Post.`;
   }
 
   function addFlags(p, text) { for (const f of flagsIn(text)) if (!p.compliance_flags.includes(f)) p.compliance_flags.push(f); }

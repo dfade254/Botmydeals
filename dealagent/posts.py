@@ -2,6 +2,8 @@
 and the fields Bubble's backend workflow receives."""
 from __future__ import annotations
 
+import base64
+import binascii
 import datetime as dt
 import hashlib
 import json
@@ -16,6 +18,9 @@ MAX_POSTS = 6
 MAX_DAYS_AHEAD = 400
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+IMAGE_MAX_BYTES = 2_000_000          # the panel shrinks photos to about 200 KB; this is the hard stop
+_IMAGE = re.compile(r"^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$")
+_MAGIC = {"jpeg": (b"\xff\xd8\xff",), "png": (b"\x89PNG\r\n\x1a\n",), "webp": (b"RIFF",)}
 LIMITS = {"title": 70, "description": 400, "brand": 60, "discount": 60, "fine_print": 300}
 
 # JSON schema for Claude's structured output: every field required, "" when unknown.
@@ -107,15 +112,31 @@ def clean(p, today: dt.date) -> tuple[dict | None, str | None]:
         out[k] = v if isinstance(v, str) and _TIME.match(v) else ""
     if out["start_time"] and out["end_time"] and start == end and out["end_time"] <= out["start_time"]:
         return None, f"“{out['title']}” ends before it starts"
+    out["image"] = image(p.get("image"))
     flags = p.get("compliance_flags") or []
     out["compliance_flags"] = [str(f).strip()[:200] for f in flags if isinstance(f, str) and f.strip()][:5] \
         if isinstance(flags, list) else []
     return out, None
 
 
+def image(v) -> str:
+    """The feature photo as a data URL if it really is a JPEG, PNG or WebP of a sane size, else ""."""
+    m = _IMAGE.match(v) if isinstance(v, str) and len(v) < IMAGE_MAX_BYTES * 4 // 3 + 40 else None
+    if not m:
+        return ""
+    try:
+        raw = base64.b64decode(m.group(2), validate=True)
+    except (binascii.Error, ValueError):
+        return ""
+    if not raw or len(raw) > IMAGE_MAX_BYTES or not raw.startswith(_MAGIC[m.group(1)]):
+        return ""
+    return v
+
+
 def key(store_id: str, post: dict) -> str:
     """Same store + same post content = same key, so a repeat send is not a second post."""
-    body = {k: post[k] for k in sorted(post) if k != "compliance_flags"}
+    body = {k: post[k] for k in sorted(post) if k not in ("compliance_flags", "image")}
+    body["image"] = hashlib.sha256(post.get("image", "").encode()).hexdigest() if post.get("image") else ""
     return hashlib.sha256(f"{store_id}\n{json.dumps(body, sort_keys=True)}".encode()).hexdigest()[:32]
 
 
@@ -126,7 +147,7 @@ def for_bubble(post: dict, store_id: str, zone: str, transcript: str, post_key: 
     e_time = dt.time.fromisoformat(post["end_time"]) if post["end_time"] else dt.time(23, 59)
     starts = dt.datetime.combine(dt.date.fromisoformat(post["start_date"]), s_time, z)
     ends = dt.datetime.combine(dt.date.fromisoformat(post["end_date"]), e_time, z)
-    return {
+    out = {
         "store": store_id,
         "kind": post["kind"],
         "title": post["title"],
@@ -145,6 +166,10 @@ def for_bubble(post: dict, store_id: str, zone: str, transcript: str, post_key: 
         "transcript": transcript[:2000],
         "agent_key": post_key,
     }
+    if post.get("image"):            # Bubble takes a file as {filename, contents (base64), private}
+        kind, b64 = _IMAGE.match(post["image"]).groups()
+        out["image"] = {"filename": f"deal-{post_key[:12]}.{'jpg' if kind == 'jpeg' else kind}", "contents": b64, "private": False}
+    return out
 
 
 def shape(p) -> dict | None:

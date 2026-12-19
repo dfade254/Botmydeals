@@ -154,3 +154,30 @@ def test_categories_are_picked_from_the_list_and_sent_as_text():
     assert why is None and out["categories"] == ["Pre-rolls", "In-store deal"]
     body = posts.for_bubble(out, "s1", "America/Denver", "", "k")
     assert body["categories"] == "Pre-rolls,In-store deal" and "category" not in body
+
+
+def test_feature_photo_goes_to_bubble_but_never_to_claude(monkeypatch):
+    import base64
+    h = panel("photo")
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)
+    jpeg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 5000).decode()
+    seen, sent = {}, []
+
+    async def spy(sess, said, drafts, last_say, history=None):
+        seen["drafts"] = drafts
+        return {"action": "publish", "asking": "", "say": "Done.", "posts": drafts}
+
+    async def fake_create(body):
+        sent.append(body)
+        return "id1"
+
+    monkeypatch.setattr(appmod.agent, "reply", spy)
+    monkeypatch.setattr(appmod.bubble, "create_post", fake_create)
+    d = {"kind": "deal", "title": "$5 pre-rolls", "start_date": today().isoformat(), "end_date": today().isoformat(), "image": jpeg}
+    r = C.post("/api/talk", json={"said": "yes post it", "posts": [d]}, headers=h).json()
+    assert r["published"]["ok"] and "image" not in seen["drafts"][0]
+    img = sent[0]["image"]
+    assert img["filename"].endswith(".jpg") and img["private"] is False and base64.b64decode(img["contents"]).startswith(b"\xff\xd8")
+    # not a real photo: dropped, the post still goes
+    assert posts.image("data:image/png;base64," + base64.b64encode(b"hello").decode()) == ""
+    assert posts.image("https://example.com/x.jpg") == ""

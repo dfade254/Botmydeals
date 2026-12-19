@@ -72,11 +72,11 @@
   .step { width: 100%; margin-top: 16px; padding: 14px 16px 16px; border-radius: var(--radius); background: var(--card);
           border: 1.5px solid var(--line-green); box-shadow: 0 0 24px rgba(40, 248, 96, .10); text-align: left; }
   .step.hide { display: none; }
-  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-  .steps div { font-size: 9.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted);
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .steps div { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
                padding-top: 7px; border-top: 3px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .steps .ok { color: var(--text); border-color: rgba(40, 248, 96, .45); }
-  .steps .ok::before { content: "✓ "; color: var(--green); }
+  .steps .cur { overflow: visible; }
+  .steps .ok { color: var(--green); border-color: rgba(40, 248, 96, .45); }
   .steps .cur { color: var(--green); border-color: var(--green); }
   .stepq { font: 400 26px/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; margin-top: 12px; }
   .stepq small { display: block; font: 700 11px/1 Inter, system-ui, sans-serif; letter-spacing: .14em; color: var(--green); margin-bottom: 6px; }
@@ -126,6 +126,16 @@
   .asking input, .asking textarea { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .22), var(--glow); }
   .asking label { color: var(--green); }
   .askhint { font-size: 12px; color: var(--green); margin-top: 5px; font-weight: 700; }
+  /* feature photo on the card */
+  .photo { margin-top: 12px; border-radius: 12px; overflow: hidden; position: relative; }
+  .photo img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+  .photo .acts { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .photo .acts button { background: rgba(0, 0, 0, .72); color: #fff; border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px;
+                        padding: 6px 12px; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
+  .addphoto { width: 100%; margin-top: 12px; padding: 18px 12px; border-radius: 12px; border: 1.5px dashed var(--line-green);
+              background: transparent; color: var(--green); font: 800 13px Inter, system-ui, sans-serif; letter-spacing: .08em;
+              text-transform: uppercase; cursor: pointer; }
+  .addphoto.asking { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .22), var(--glow); }
   .flag { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: #fde68a;
           background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .3); }
   .flag b { color: var(--amber); }
@@ -198,6 +208,7 @@
     <button class="ghost" id="again">Post another →</button></div>
 </div>
 
+<input type="file" id="photoIn" accept="image/*" hidden>
 <div class="bar"><div class="inner">
   <div class="type" id="typeForm"><input id="typed" placeholder="Or type it…" autocomplete="off" maxlength="1500" enterkeyhint="send">
     <button class="send" id="sendBtn" type="button" aria-label="Send">➤</button></div>
@@ -334,7 +345,7 @@
     const when = p.start_date === p.end_date ? (ev ? `on ${fmt(p.start_date)}` : `today only, ${fmt(p.end_date)}`) : `${ev ? "until" : "expires"} ${fmt(p.end_date)}`;
     const fine = p.fine_print ? ` ${sentence(p.fine_print)}` : "";
     const flag = (p.compliance_flags || []).length ? " Heads up: I flagged some wording, so DispoHype will review it before it goes live." : "";
-    return `All set: ${p.title}, ${when}.${fine}${flag} Check the card, change anything you like, then say yes or tap Post.`;
+    return `All set: ${p.title}, ${when}.${fine}${flag} Add a feature image if you like, check the card, then say yes or tap Post.`;
   }
 
   function addFlags(p, text) { for (const f of flagsIn(text)) if (!p.compliance_flags.includes(f)) p.compliance_flags.push(f); }
@@ -487,7 +498,7 @@
     return box;
   }
   // ----- the step card under the mic -----
-  const STEPS = [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"]];
+  const STEPS = [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"], ["photo", "Photo"]];
   const CATS = ["Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card"];
   function toggleCat(p, c) {
     const on = (p.categories || []).includes(c);
@@ -504,20 +515,27 @@
         ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "Can't combine with other offers", "None"]],
       end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.",
         ["Today", "Sunday", "End of the month", "No end date"]],
+      photo: ["Add a feature image", "A photo of the product or your shop makes the deal stand out. Take one or pick from your phone.", []],
       review: ["Look it over", "Check the card below and fix anything, then say “yes, post it” or tap Post.", ["Yes, post it"]],
     }[now];
   }
   function renderStep() {
-    const now = S.asking || (S.posts.length ? "review" : "deal");
+    const last = S.posts[S.posts.length - 1];
+    const now = S.asking || (!last ? "deal" : !last.image && !S.photoSkip ? "photo" : "review");
     const ev = (S.posts[S.posts.length - 1] || {}).kind === "event";
     const at = now === "review" ? STEPS.length : STEPS.findIndex(x => x[0] === now);
     $("steps").replaceChildren(...STEPS.map(([k, label], i) =>
-      el("div", { className: i < at ? "ok" : i === at ? "cur" : "", textContent: k === "end_date" && ev ? "Ends" : label })));
+      el("div", { className: i < at ? "ok" : i === at ? "cur" : "", title: label,
+        textContent: i === at ? (k === "end_date" && ev ? "Ends" : label) : i < at ? "✓" : "" })));
     const [q, ex, chips] = stepInfo(now, ev);
     $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of ${STEPS.length}` }), q);
     $("stepex").textContent = ex;
     const p = S.posts[S.posts.length - 1];
-    if (now === "categories" && p) {
+    if (now === "photo" && p) {
+      $("chips").replaceChildren(
+        Object.assign(el("button", { className: "chip go", type: "button", textContent: "📷 Upload photo" }), { onclick: () => pickPhoto(p) }),
+        Object.assign(el("button", { className: "chip", type: "button", textContent: "Skip" }), { onclick: () => { S.photoSkip = true; render(); } }));
+    } else if (now === "categories" && p) {
       $("chips").replaceChildren(...CATS.map(c => {
         const b = el("button", { className: "chip cat" + ((p.categories || []).includes(c) ? " on" : ""), type: "button", textContent: c });
         b.setAttribute("aria-pressed", (p.categories || []).includes(c));
@@ -533,13 +551,43 @@
     $("step").classList.toggle("hide", $("done").classList.contains("on"));
   }
 
+  // ----- feature photo: picked on the phone, shrunk here so it uploads fast -----
+  let photoFor = null;
+  function pickPhoto(p) { photoFor = p; $("photoIn").value = ""; $("photoIn").click(); }
+  function shrink(file, max = 1280) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("That file isn't a photo this browser can open.")); };
+      img.src = url;
+    });
+  }
+  $("photoIn").onchange = async () => {
+    const f = $("photoIn").files[0], p = photoFor; if (!f || !p) return;
+    try { status("Adding your photo…"); p.image = await shrink(f); render(); status("Photo added", "Tap Change on the photo to swap it."); }
+    catch (e) { status("Couldn't add that photo", e.message || "Try a JPG or PNG.", true); }
+  };
+  function photoSlot(p, lit) {
+    if (!p.image) return Object.assign(el("button", { className: "addphoto" + (lit ? " asking" : ""), type: "button", textContent: "＋ Add feature image" }),
+      { onclick: () => pickPhoto(p) });
+    return el("div", { className: "photo" }, [el("img", { src: p.image, alt: "Feature image" }), el("div", { className: "acts" }, [
+      Object.assign(el("button", { type: "button", textContent: "Change" }), { onclick: () => pickPhoto(p) }),
+      Object.assign(el("button", { type: "button", textContent: "Remove" }), { onclick: () => { delete p.image; render(); } })])]);
+  }
+
   function render() {
     const box = $("cards"); box.replaceChildren();
     S.posts.forEach((p, idx) => {
       const badge = el("span", { className: "badge", textContent: p.kind === "event" ? "Event" : "Deal", title: "Switch deal / event" });
       badge.onclick = () => { p.kind = p.kind === "event" ? "deal" : "event"; render(); };
       const x = el("button", { className: "x", textContent: "×", title: "Remove" });
-      x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; } render(); };
+      x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; S.photoSkip = false; } render(); };
       const ask = idx === S.posts.length - 1 ? S.asking : "";
       const title = el("input", { className: "title", value: p.title || "", placeholder: "Headline" });
       title.addEventListener("input", () => { p.title = title.value; });
@@ -554,7 +602,7 @@
         days.append(b);
       });
       const card = el("div", { className: "card " + p.kind }, [
-        el("div", { className: "row" }, [badge, x]), title,
+        el("div", { className: "row" }, [badge, x]), title, photoSlot(p, idx === S.posts.length - 1 && !S.asking && !p.image && !S.photoSkip),
         el("div", { className: "grid" }, [
           field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
           el("div", { className: "full" + (ask === "categories" ? " asking" : "") }, [el("label", { textContent: "Categories" }), cats]),
@@ -574,7 +622,7 @@
   }
 
   function showDone(pub) {
-    S.posts = []; S.asking = ""; S.history = []; render();
+    S.posts = []; S.asking = ""; S.history = []; S.photoSkip = false; render();
     const list = $("doneList"); list.replaceChildren();
     (pub.results || []).forEach(r => list.append(el("li", { className: r.review ? "rv" : "",
       textContent: (r.posted ? "✓ " : "✗ ") + r.title + (r.review ? " (DispoHype will review it first)" : r.posted ? "" : " (didn't go through, try again)") })));
@@ -592,7 +640,10 @@
                                           transcript: S.transcript.join("\n") });
       S.history.push({ said, say: r.say || "" });
       S.asking = r.action === "draft" ? (r.asking || "") : "";
-      S.posts = r.posts || []; render(); say(r.say, said);
+      const photos = S.posts.map(p => p.image);                    // keep photos even if the reply leaves them out
+      S.posts = r.posts || []; S.posts.forEach((p, i) => { if (!p.image && photos[i]) p.image = photos[i]; });
+      if (r.action !== "draft") S.photoSkip = false;
+      render(); say(r.say, said);
       if (r.action === "publish" && r.published) {
         if (r.published.ok) { const rv = showDone(r.published); S.transcript = []; status(rv ? "Sent!" : "Posted!", "Tap the mic for another one."); }
         else if (r.published.problems) { status("Almost: fix this first", r.published.problems.join(" · "), true); }

@@ -96,6 +96,21 @@ def _drafts(raw) -> list[dict]:
     return [p for p in (posts.shape(x) for x in (raw if isinstance(raw, list) else [])[:posts.MAX_POSTS]) if p]
 
 
+def _images(raw) -> list[str]:
+    """Each draft's feature photo ("" if none). Photos never go to Claude; they're put back afterwards."""
+    return [posts.image(x.get("image")) if isinstance(x, dict) else "" for x in (raw if isinstance(raw, list) else [])[:posts.MAX_POSTS]]
+
+
+def _with_images(drafts: list[dict], images: list[str]) -> list[dict]:
+    for p, img in zip(drafts, images):
+        if img:
+            p["image"] = img
+    return drafts
+
+
+PHOTO_BODY = 12_000_000     # room for a photo on each of the drafts
+
+
 def _history(raw) -> list[dict]:
     """The last few turns the panel sends back, so the agent knows what it already asked."""
     out = []
@@ -182,7 +197,7 @@ async def talk(request: Request):
     s = _session(request)
     limit("talk", s["s"])
     _paid(s)
-    b = await _json(request)
+    b = await _json(request, PHOTO_BODY)
     said = str(b.get("said") or "").strip()[:1500]
     if not said:
         raise HTTPException(400, "Say or type the deal first.")
@@ -193,7 +208,7 @@ async def talk(request: Request):
         print(f"[dealagent] claude error for store {s['s']}: {type(e).__name__}: {e}")
         raise HTTPException(502, "The assistant didn't answer. Try again in a moment.")
     action = r.get("action") if r.get("action") in ("draft", "publish", "cancel") else "draft"
-    new = _drafts(r.get("posts")) if action != "cancel" else []
+    new = _with_images(_drafts(r.get("posts")), _images(b.get("posts"))) if action != "cancel" else []
     asking = r.get("asking") if action == "draft" and r.get("asking") in ("deal", "categories", "description", "fine_print", "end_date") else ""
     out = {"action": action, "asking": asking, "say": str(r.get("say") or "")[:600], "posts": new}
     if action == "publish":
@@ -205,8 +220,8 @@ async def talk(request: Request):
 async def publish(request: Request):
     s = _session(request)
     limit("publish", s["s"])
-    b = await _json(request)
-    return await _publish(s, _drafts(b.get("posts")), str(b.get("transcript") or ""))
+    b = await _json(request, PHOTO_BODY)
+    return await _publish(s, _with_images(_drafts(b.get("posts")), _images(b.get("posts"))), str(b.get("transcript") or ""))
 
 
 @app.post("/api/listen")
