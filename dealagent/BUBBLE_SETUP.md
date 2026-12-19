@@ -194,3 +194,50 @@ These need backend workflows, which require a paid Bubble plan.
 | "Microphone is turned off for this site" | The person tapped "Don't allow" earlier, so the browser won't ask again. Tap the lock or “aA” icon by the address, set Microphone to Allow, and reload. |
 | Drafts work but posting fails | The workflow name is wrong, *run without authentication* is ticked, the token is wrong, or `BUBBLE_WF_BASE` points at the wrong version. The agent's server log shows Bubble's error. |
 | Dates are off by hours | The Store's `timezone` is missing or wrong. |
+
+## Brands: featured products
+
+The same agent has a second version for brands. Brand reps tap the mic and describe a product, and the agent asks for its type, a description, where to buy it and how long to feature it. They can add a product photo, and the product is featured when they say "feature it". It uses the same server, API key and API Connector. Only these pieces are new.
+
+**Data.** If the app has no **Brand** type yet, create one with at least a `name` (text). Staff users of a brand link to it with `User.brand` (Brand). Create a data type **FeaturedProduct**:
+
+| Field | Type |
+|---|---|
+| `brand` | Brand |
+| `name` | text |
+| `product_type` | text (one of: Flower, Pre-rolls, Vapes, Concentrates, Edibles, Beverages, Tinctures, Topicals, Accessories; may be empty) |
+| `strain` | text (Indica, Sativa, Hybrid, CBD or empty) |
+| `size` | text, e.g. `1g` |
+| `thc` | text, e.g. `85% THC` |
+| `price` | text, e.g. `$35` |
+| `description` | text |
+| `where_to_buy` | text, e.g. `All our retailers` |
+| `featured_from` | date |
+| `featured_until` | date |
+| `image` | image |
+| `status` | PostStatus |
+| `review_notes` | text |
+| `transcript` | text (admins only) |
+| `agent_key` | text (prevents duplicates) |
+
+**Backend workflow `dealagent_create_product`.** Set it up like `dealagent_create_post` (public API workflow, needs authentication, ignores privacy rules). Its parameters are the fields above, with these differences: `brand` is a Brand (the agent sends the Brand's unique id), `needs_review` is yes / no in place of `status`, and `image` is an image that is sent only when they added a photo. Required parameters: `brand`, `name`, `featured_from`, `featured_until` and `agent_key`. Actions:
+
+1. **Create a new FeaturedProduct**, only when `Do a search for FeaturedProducts (agent_key = agent_key):count is 0`. Set each field from its parameter, and set `status` to **Needs review** when `needs_review is yes`, otherwise **Live**.
+2. **Return data from API** with key `post_id` and value `Result of step 1's unique id`.
+
+**API Connector.** In the existing **DispoHype Deal Agent** API, add a second call:
+
+- **Name:** `Start brand session`, used as an **Action**, `POST` `AGENT_URL/api/session`.
+- **Body:**
+
+```json
+{"account_type": "brand", "brand_id": "<brand_id>", "brand_name": "<brand_name>", "timezone": "<timezone>", "user_id": "<user_id>"}
+```
+
+Initialize it with a real Brand's unique id. The response is the same `url` and `expires_at`.
+
+**Page `feature-product`.** Build it like `post-deal` (Step 5), with three changes: only users whose `brand` is not empty can use it; it calls **Start brand session** with `brand_id` = `Current User's brand's unique id` and `brand_name` = `Current User's brand's name`; and the button in the brand dashboard reads **Feature a product**. The iframe needs the same `allow="microphone; autoplay"`.
+
+**Showing them.** Search FeaturedProducts where `status = Live`, `featured_from < Current date/time` and `featured_until > Current date/time`. Show the `image`, `name`, brand, `size`, `thc`, `price` and `where_to_buy`. Add the Needs review ones to the admin `post-review` page next to posts.
+
+**Server setting.** The agent calls `dealagent_create_product` by default. Set `BUBBLE_WF_PRODUCT` on the server only if you name the workflow differently.

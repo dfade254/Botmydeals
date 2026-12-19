@@ -15,6 +15,7 @@ KINDS = ("deal", "event")
 CATEGORIES = ("Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card")
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MAX_POSTS = 6
+ASKING = ("deal", "categories", "description", "fine_print", "end_date")
 MAX_DAYS_AHEAD = 400
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")

@@ -181,8 +181,8 @@
       <button class="iconbtn" id="voice" title="Spoken replies on/off" aria-label="Spoken replies on/off"></button>
     </div>
   </header>
-  <h1>Say the deal.<span>We post it.</span></h1>
-  <p class="lede"><b>Deals and events in seconds.</b> Tap the mic, say it like you'd tell a customer, then say “yes, post it.”</p>
+  <h1 id="h1">Say the deal.<span>We post it.</span></h1>
+  <p class="lede" id="lede"><b>Deals and events in seconds.</b> Tap the mic, say it like you'd tell a customer, then say “yes, post it.”</p>
 
   <div class="stage">
     <button class="mic" id="mic" aria-label="Tap to talk">
@@ -265,54 +265,90 @@
     }
     return box;
   }
-  // ----- the step card under the mic -----
-  const STEPS = [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"], ["photo", "Photo"]];
+  // ----- two versions: stores post deals and events, brands feature products -----
   const CATS = ["Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card"];
-  function toggleCat(p, c) {
-    const on = (p.categories || []).includes(c);
-    p.categories = CATS.filter(v => v === c ? !on : (p.categories || []).includes(v)); render();
+  const TYPES = ["Flower", "Pre-rolls", "Vapes", "Concentrates", "Edibles", "Beverages", "Tinctures", "Topicals", "Accessories"];
+  const STRAINS = ["Indica", "Sativa", "Hybrid", "CBD"];
+  const MODES = {
+    store: {
+      first: "deal", h1: ["Say the deal.", "We post it."], idle: "Tap and tell me your deal", verb: "Post", yes: "Yes, post it",
+      lede: ["Deals and events in seconds.", " Tap the mic, say it like you'd tell a customer, then say “yes, post it.”"],
+      again: "Post another →", posted: "Done. It's live on DispoHype.", photo: "Add a feature image", title: "Post a deal",
+      steps: [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"], ["photo", "Photo"]],
+      pick: { step: "categories", field: "categories", list: CATS, multi: true },
+      info: (now, ev) => ({
+        deal: ["What's the deal?", "Like “20% off all Stiiizy pods” or “Cookies pop-up Saturday 2 to 6.”", []],
+        categories: ["Add categories", "Tap every one that fits, or say them. Then tap Done.", []],
+        description: [ev ? "What's happening at the event?" : "Describe it for shoppers",
+          ev ? "Like “Meet the Cookies team, free merch while it lasts.”" : "Like “Every flavor, all strengths. Stock up for the weekend.”", ["Skip"]],
+        fine_print: [ev ? "Anything shoppers should know?" : "Any fine print?", "Tap one, say your own, or say none.",
+          ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "Can't combine with other offers", "None"]],
+        end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.", ["Today", "Sunday", "End of the month", "No end date"]],
+        photo: ["Add a feature image", "A photo of the product or your shop makes the deal stand out. Take one or pick from your phone.", []],
+      })[now],
+      card: storeCard,
+    },
+    brand: {
+      first: "product", h1: ["Say the product.", "We feature it."], idle: "Tap and tell me the product", verb: "Feature", yes: "Yes, feature it",
+      lede: ["Featured products in seconds.", " Tap the mic, tell us about the product like you'd pitch a budtender, then say “feature it.”"],
+      again: "Feature another →", posted: "Done. It's featured on DispoHype.", photo: "Add a product photo", title: "Feature a product",
+      steps: [["product", "Product"], ["product_type", "Type"], ["description", "Details"], ["where_to_buy", "Where to buy"], ["end_date", "Featured until"], ["photo", "Photo"]],
+      pick: { step: "product_type", field: "product_type", list: TYPES, multi: false },
+      info: now => ({
+        product: ["What are you featuring?", "Like “Blue Dream 1 gram pod, 85% THC, thirty-five dollars.”", []],
+        product_type: ["What type is it?", "Tap one, or say it.", []],
+        description: ["Describe it for shoppers", "Flavor, aroma, strain, how it's made. Skip health benefits; those can't be advertised.", ["Skip"]],
+        where_to_buy: ["Where can shoppers find it?", "Name the dispensaries, or tap one.", ["All our retailers", "Online at our site", "Skip"]],
+        end_date: ["How long should we feature it?", "Tap one, or say a date.", ["1 week", "2 weeks", "End of the month", "30 days"]],
+        photo: ["Add a product photo", "A clear shot of the product or its packaging. Featured products with a photo stand out.", []],
+      })[now],
+      card: brandCard,
+    },
+  };
+  let M = MODES[document.documentElement.dataset.mode === "brand" ? "brand" : "store"];
+  function applyMode() {
+    $("h1").replaceChildren(M.h1[0], el("span", { textContent: M.h1[1] }));
+    $("lede").replaceChildren(el("b", { textContent: M.lede[0] }), M.lede[1]);
+    $("again").textContent = M.again; document.title = M.title + " · DispoHype";
+    if (!S.posts.length && !S.busy) status(M.idle, $("hint").textContent);
+    render();
   }
-  function stepInfo(now, ev) {
-    return {
-      deal: ["What's the deal?", "Like “20% off all Stiiizy pods” or “Cookies pop-up Saturday 2 to 6.”", []],
-      categories: ["Add categories", "Tap every one that fits, or say them. Then tap Done.", []],
-      description: [ev ? "What's happening at the event?" : "Describe it for shoppers",
-        ev ? "Like “Meet the Cookies team, free merch while it lasts.”" : "Like “Every flavor, all strengths. Stock up for the weekend.”", ["Skip"]],
-      fine_print: [ev ? "Anything shoppers should know?" : "Any fine print?",
-        "Tap one, say your own, or say none.",
-        ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "Can't combine with other offers", "None"]],
-      end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.",
-        ["Today", "Sunday", "End of the month", "No end date"]],
-      photo: ["Add a feature image", "A photo of the product or your shop makes the deal stand out. Take one or pick from your phone.", []],
-      review: ["Look it over", "Check the card below and fix anything, then say “yes, post it” or tap Post.", ["Yes, post it"]],
-    }[now];
+  function pickChip(p, c, cls) {
+    const pk = M.pick, cur = p[pk.field], on = pk.multi ? (cur || []).includes(c) : cur === c;
+    const b = el("button", { className: cls + (on ? " on" : ""), type: "button", textContent: c });
+    b.setAttribute("aria-pressed", on);
+    b.onclick = () => {
+      if (pk.multi) { p[pk.field] = pk.list.filter(v => v === c ? !on : (cur || []).includes(v)); render(); }
+      else { p[pk.field] = on ? "" : c; render(); if (!on && S.asking === pk.step) send(`It's ${c}.`); }
+    };
+    return b;
   }
+
+  // ----- the step card under the mic -----
   function renderStep() {
-    const last = S.posts[S.posts.length - 1];
-    const now = S.asking || (!last ? "deal" : !last.image && !S.photoSkip ? "photo" : "review");
-    const ev = (S.posts[S.posts.length - 1] || {}).kind === "event";
-    const at = now === "review" ? STEPS.length : STEPS.findIndex(x => x[0] === now);
-    $("steps").replaceChildren(...STEPS.map(([k, label], i) =>
+    const p = S.posts[S.posts.length - 1];
+    const now = S.asking || (!p ? M.first : !p.image && !S.photoSkip ? "photo" : "review");
+    const ev = (p || {}).kind === "event";
+    const at = now === "review" ? M.steps.length : M.steps.findIndex(x => x[0] === now);
+    $("steps").style.gridTemplateColumns = `repeat(${M.steps.length}, 1fr)`;
+    $("steps").replaceChildren(...M.steps.map(([k, label], i) =>
       el("div", { className: i < at ? "ok" : i === at ? "cur" : "", title: label,
         textContent: i === at ? (k === "end_date" && ev ? "Ends" : label) : i < at ? "✓" : "" })));
-    const [q, ex, chips] = stepInfo(now, ev);
-    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of ${STEPS.length}` }), q);
+    const [q, ex, chips] = now === "review"
+      ? ["Look it over", `Check the card below and fix anything, then say “${M.yes.toLowerCase()}” or tap ${M.verb}.`, [M.yes]]
+      : M.info(now, ev) || ["", "", []];
+    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of ${M.steps.length}` }), q);
     $("stepex").textContent = ex;
-    const p = S.posts[S.posts.length - 1];
     if (now === "photo" && p) {
       $("chips").replaceChildren(
         Object.assign(el("button", { className: "chip go", type: "button", textContent: "📷 Upload photo" }), { onclick: () => pickPhoto(p) }),
         Object.assign(el("button", { className: "chip", type: "button", textContent: "Skip" }), { onclick: () => { S.photoSkip = true; render(); } }));
-    } else if (now === "categories" && p) {
-      $("chips").replaceChildren(...CATS.map(c => {
-        const b = el("button", { className: "chip cat" + ((p.categories || []).includes(c) ? " on" : ""), type: "button", textContent: c });
-        b.setAttribute("aria-pressed", (p.categories || []).includes(c));
-        b.onclick = () => toggleCat(p, c);
-        return b;
-      }), Object.assign(el("button", { className: "chip go", type: "button", textContent: "Done →" }),
-        { onclick: () => send("Done with categories.") }));
+    } else if (now === M.pick.step && p) {
+      $("chips").replaceChildren(...M.pick.list.map(c => pickChip(p, c, "chip cat")),
+        ...(M.pick.multi ? [Object.assign(el("button", { className: "chip go", type: "button", textContent: "Done →" }),
+          { onclick: () => send("Done with categories.") })] : []));
     } else $("chips").replaceChildren(...chips.map(c => {
-      const b = el("button", { className: "chip" + (c === "Yes, post it" ? " go" : ""), type: "button", textContent: c });
+      const b = el("button", { className: "chip" + (c === M.yes ? " go" : ""), type: "button", textContent: c });
       b.onclick = () => send(c === "Skip" ? "none" : c);
       return b;
     }));
@@ -342,51 +378,80 @@
     catch (e) { status("Couldn't add that photo", e.message || "Try a JPG or PNG.", true); }
   };
   function photoSlot(p, lit) {
-    if (!p.image) return Object.assign(el("button", { className: "addphoto" + (lit ? " asking" : ""), type: "button", textContent: "＋ Add feature image" }),
+    if (!p.image) return Object.assign(el("button", { className: "addphoto" + (lit ? " asking" : ""), type: "button", textContent: "＋ " + M.photo }),
       { onclick: () => pickPhoto(p) });
     return el("div", { className: "photo" }, [el("img", { src: p.image, alt: "Feature image" }), el("div", { className: "acts" }, [
       Object.assign(el("button", { type: "button", textContent: "Change" }), { onclick: () => pickPhoto(p) }),
       Object.assign(el("button", { type: "button", textContent: "Remove" }), { onclick: () => { delete p.image; render(); } })])]);
   }
 
+  function chipRow(list, isOn, onTap) {
+    const row = el("div", { className: "days" });
+    list.forEach(c => row.append(Object.assign(el("button", { className: "day" + (isOn(c) ? " on" : ""), textContent: c, type: "button" }), { onclick: () => onTap(c) })));
+    return row;
+  }
+  function cardTop(p, idx, badge) {
+    const x = el("button", { className: "x", textContent: "×", title: "Remove" });
+    x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; S.photoSkip = false; } render(); };
+    return el("div", { className: "row" }, [badge, x]);
+  }
+  function titleInput(p, key, placeholder) {
+    const t = el("input", { className: "title", value: p[key] || "", placeholder });
+    t.addEventListener("input", () => { p[key] = t.value; });
+    return t;
+  }
+  const photoLit = (p, idx) => idx === S.posts.length - 1 && !S.asking && !p.image && !S.photoSkip;
+
+  function storeCard(p, idx, ask) {
+    const badge = el("span", { className: "badge", textContent: p.kind === "event" ? "Event" : "Deal", title: "Switch deal / event" });
+    badge.onclick = () => { p.kind = p.kind === "event" ? "deal" : "event"; render(); };
+    const cats = el("div", { className: "days" });
+    CATS.forEach(c => cats.append(pickChip(p, c, "day")));
+    const days = chipRow(DAYS, d => (p.repeat_days || []).includes(d), d => { const on = (p.repeat_days || []).includes(d);
+      p.repeat_days = on ? p.repeat_days.filter(v => v !== d) : DAYS.filter(v => v === d || (p.repeat_days || []).includes(v)); render(); });
+    return el("div", { className: "card " + p.kind }, [
+      cardTop(p, idx, badge), titleInput(p, "title", "Headline"), photoSlot(p, photoLit(p, idx)),
+      el("div", { className: "grid" }, [
+        field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
+        el("div", { className: "full" }, [el("label", { textContent: "Categories" }), cats]),
+        field(p, "description", "Description", "area", "full", ask),
+        field(p, "fine_print", "Fine print", "text", "full", ask),
+        field(p, "start_date", "Starts", "date"), field(p, "end_date", p.kind === "event" ? "Ends" : "Expires", "date", "", ask),
+        field(p, "start_time", "From (optional)", "time"), field(p, "end_time", "Until (optional)", "time"),
+        el("div", { className: "full" }, [el("label", { textContent: "Only on (leave blank for every day)" }), days]),
+      ]),
+    ]);
+  }
+
+  function brandCard(p, idx, ask) {
+    const types = el("div", { className: "days" });
+    TYPES.forEach(c => types.append(pickChip(p, c, "day")));
+    const strains = chipRow(STRAINS, c => p.strain === c, c => { p.strain = p.strain === c ? "" : c; render(); });
+    return el("div", { className: "card deal" }, [
+      cardTop(p, idx, el("span", { className: "badge", textContent: "Product" })), titleInput(p, "name", "Product name"),
+      photoSlot(p, photoLit(p, idx)),
+      el("div", { className: "grid" }, [
+        el("div", { className: "full" }, [el("label", { textContent: "Type" }), types]),
+        el("div", { className: "full" }, [el("label", { textContent: "Strain (optional)" }), strains]),
+        field(p, "size", "Size"), field(p, "thc", "Potency"),
+        field(p, "price", "Price (optional)", "text", "full"),
+        field(p, "description", "Description", "area", "full", ask),
+        field(p, "where_to_buy", "Where to buy", "text", "full", ask),
+        field(p, "start_date", "Featured from", "date"), field(p, "end_date", "Featured until", "date", "", ask),
+      ]),
+    ]);
+  }
+
   function render() {
     const box = $("cards"); box.replaceChildren();
     S.posts.forEach((p, idx) => {
-      const badge = el("span", { className: "badge", textContent: p.kind === "event" ? "Event" : "Deal", title: "Switch deal / event" });
-      badge.onclick = () => { p.kind = p.kind === "event" ? "deal" : "event"; render(); };
-      const x = el("button", { className: "x", textContent: "×", title: "Remove" });
-      x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; S.photoSkip = false; } render(); };
-      const ask = idx === S.posts.length - 1 ? S.asking : "";
-      const title = el("input", { className: "title", value: p.title || "", placeholder: "Headline" });
-      title.addEventListener("input", () => { p.title = title.value; });
-      const cats = el("div", { className: "days" });
-      CATS.forEach(c => cats.append(Object.assign(el("button", { className: "day" + ((p.categories || []).includes(c) ? " on" : ""), textContent: c, type: "button" }),
-        { onclick: () => toggleCat(p, c) })));
-      const days = el("div", { className: "days" });
-      DAYS.forEach(d => {
-        const b = el("button", { className: "day" + ((p.repeat_days || []).includes(d) ? " on" : ""), textContent: d, type: "button" });
-        b.onclick = () => { const on = (p.repeat_days || []).includes(d);
-          p.repeat_days = on ? p.repeat_days.filter(v => v !== d) : DAYS.filter(v => v === d || (p.repeat_days || []).includes(v)); render(); };
-        days.append(b);
-      });
-      const card = el("div", { className: "card " + p.kind }, [
-        el("div", { className: "row" }, [badge, x]), title, photoSlot(p, idx === S.posts.length - 1 && !S.asking && !p.image && !S.photoSkip),
-        el("div", { className: "grid" }, [
-          field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
-          el("div", { className: "full" + (ask === "categories" ? " asking" : "") }, [el("label", { textContent: "Categories" }), cats]),
-          field(p, "description", "Description", "area", "full", ask),
-          field(p, "fine_print", "Fine print", "text", "full", ask),
-          field(p, "start_date", "Starts", "date"), field(p, "end_date", p.kind === "event" ? "Ends" : "Expires", "date", "", ask),
-          field(p, "start_time", "From (optional)", "time"), field(p, "end_time", "Until (optional)", "time"),
-          el("div", { className: "full" }, [el("label", { textContent: "Only on (leave blank for every day)" }), days]),
-        ]),
-      ]);
+      const card = M.card(p, idx, idx === S.posts.length - 1 ? S.asking : "");
       (p.compliance_flags || []).forEach(f => card.append(el("div", { className: "flag" }, [el("b", { textContent: "Heads up: " }), f])));
       box.append(card);
     });
     renderStep();
     $("post").classList.toggle("on", S.posts.length > 0);
-    $("post").textContent = S.posts.length > 1 ? `Post all ${S.posts.length}` : "Post it";
+    $("post").textContent = S.posts.length > 1 ? `${M.verb} all ${S.posts.length}` : `${M.verb} it`;
   }
 
   function showDone(pub) {
@@ -417,25 +482,25 @@
         else if (r.published.problems) { status("Almost: fix this first", r.published.problems.join(" · "), true); }
         else { status("Some didn't post", "Tap Post to try again.", true); }
       } else if (S.asking) status("Your turn", "");
-      else status(S.posts.length ? "Look right?" : "Tap and tell me your deal", "");
+      else status(S.posts.length ? "Look right?" : M.idle, "");
       if (r.action !== "draft") S.history = [];
     } catch (e) { status(e.message, "You can also type it below.", true); }
     finally { S.busy = false; mode(""); }
   }
 
   $("post").onclick = async () => {
-    if (S.busy) return; S.busy = true; $("post").disabled = true; status("Posting…");
+    if (S.busy) return; S.busy = true; $("post").disabled = true; status(M.verb === "Post" ? "Posting…" : "Featuring…");
     try {
       const r = await api("/api/publish", { posts: S.posts, transcript: S.transcript.join("\n") });
       if (r.ok) { const review = showDone(r); S.transcript = [];
-        say(review ? "Sent. DispoHype will check the wording before it goes live." : "Done. It's live on DispoHype.");
+        say(review ? "Sent. DispoHype will check the wording before it goes live." : M.posted);
         status(review ? "Sent!" : "Posted!", "Tap the mic for another one."); }
       else if (r.problems) status("Almost: fix this first", r.problems.join(" · "), true);
       else { status("Some didn't post", "Tap Post to try again.", true); }
     } catch (e) { status(e.message, "", true); }
     finally { S.busy = false; $("post").disabled = false; }
   };
-  $("again").onclick = () => { $("done").classList.remove("on"); renderStep(); $("say").classList.remove("on"); status("Tap and tell me your deal"); };
+  $("again").onclick = () => { $("done").classList.remove("on"); renderStep(); $("say").classList.remove("on"); status(M.idle); };
   const submitTyped = () => { const v = $("typed").value; $("typed").value = ""; send(v); };   // no <form>: embedded frames may block form submits
   $("sendBtn").onclick = submitTyped;
   $("typed").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitTyped(); } });
@@ -558,7 +623,7 @@
       if (dictOn) { mode("listening"); status("Listening… tap when you're done", dictText); return; }
       mode("");
       const said = dictText.trim(); dictText = "";
-      if (said) send(said); else status("Tap and tell me your deal", "");
+      if (said) send(said); else status(M.idle, "");
     });
   }).catch(() => {});
   function dictClick() {
@@ -592,8 +657,9 @@
     } catch (e) { stopAll(); recog = null; micBlocked(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "nomic" : ""); }
   };
 
-  setVoiceIcon(); renderStep();
+  setVoiceIcon(); applyMode();
   api("/api/me").then(m => { $("store").textContent = m.store; S.serverListening = m.server_listening;
+    if (MODES[m.mode] && MODES[m.mode] !== M) { M = MODES[m.mode]; applyMode(); }
     if (!m.server_listening && !SR) $("hint").textContent = "Type your deal below."; })
     .catch(e => { status(e.message, "", true); $("mic").disabled = true; });
 })();

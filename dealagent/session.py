@@ -24,14 +24,15 @@ def _sig(body: str) -> str:
     return _b64(hmac.new(config.SESSION_SECRET.encode(), body.encode(), hashlib.sha256).digest())
 
 
-def mint(store_id: str, store_name: str, tz: str, user: str = "") -> tuple[str, int]:
+def mint(store_id: str, store_name: str, tz: str, user: str = "", kind: str = "store") -> tuple[str, int]:
+    """kind is "store" (deals and events) or "brand" (featured products); s is the store's or brand's id."""
     exp = int(time.time() + config.SESSION_HOURS * 3600)
-    body = _b64(json.dumps({"s": store_id, "n": store_name, "z": tz, "u": user, "e": exp}, separators=(",", ":")).encode())
+    body = _b64(json.dumps({"s": store_id, "n": store_name, "z": tz, "u": user, "k": kind, "e": exp}, separators=(",", ":")).encode())
     return f"{body}.{_sig(body)}", exp
 
 
 def read(token: str | None) -> dict | None:
-    """The session's {s, n, z, u, e}, or None if the link is forged or expired."""
+    """The session's {s, n, z, u, k, e}, or None if the link is forged or expired."""
     if not token or token.count(".") != 1 or not config.SESSION_SECRET:
         return None
     body, sig = token.split(".")

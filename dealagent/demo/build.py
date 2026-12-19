@@ -2,8 +2,9 @@
 
     python dealagent/demo/build.py
 
-- dispohype-voice-posting-demo.html: one file to download and open in a browser.
-- claude-page.html: the same page as a Claude artifact (search text, saved fields across reloads).
+- dispohype-voice-posting-demo.html: the store version (deals and events), one file to download.
+- dispohype-brand-demo.html: the brand version (featured products), one file to download.
+- claude-page.html, claude-brand-page.html: the same pages as Claude artifacts.
 Edit panel.html or mock.js, never the built files.
 """
 from __future__ import annotations
@@ -13,9 +14,13 @@ import pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 PANEL = HERE.parent / "panel.html"
 ONLINE = "https://claude.ai/artifact/4RepZhZvzEVff9SVHqf9ps"
+ONLINE_BRAND = "https://claude.ai/artifact/DXXF8cKjwV5NYgWXeVZHo5"
 BANNER = ('<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;'
           'letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">'
-          'Demo · tap the mic or type “20% off all Stiiizy pods”</div>\n')
+          '{text}</div>\n')
+SEARCH_BRAND = ('<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for cannabis brands. Tap the mic '
+                'or type a product, and the assistant asks for its type, a description, where to buy it and how long to feature it, '
+                'filling in an editable product card with a photo, then features it when you say yes. Dark black and neon green.">')
 SEARCH = ('<meta name="claude:search" content="A phone-sized demo of DispoHype voice posting for dispensaries. Tap the mic '
           'or type a deal, and the assistant asks for a description, fine print and when it expires, filling in an '
           'editable deal card as you answer, then posts it when you say yes. Dark black and neon green, like a voice assistant.">')
@@ -29,20 +34,26 @@ def once(s: str, old: str, new: str) -> str:
     return s.replace(old, new)
 
 
-def build() -> None:
+def build_one(mock: str, out: str, page: str, online: str, title: str, banner: str, search: str, mode: str = "") -> None:
     panel = PANEL.read_text()
-    mock = (HERE / "mock.js").read_text()
-    demo = once(panel, '<html lang="en">', f'<html lang="en" data-online="{ONLINE}">')
-    demo = once(demo, "<title>Post a deal · DispoHype</title>", "<title>Post a deal · DispoHype (demo)</title>")
-    demo = once(demo, "<body>\n", "<body>\n" + BANNER)
-    demo = once(demo, "<script>\n(() => {", "<script>\n" + mock + "</script>\n<script>\n(() => {")
-    (HERE / "dispohype-voice-posting-demo.html").write_text(demo)
+    attrs = f' data-online="{online}"' + (f' data-mode="{mode}"' if mode else "")
+    demo = once(panel, '<html lang="en">', f'<html lang="en"{attrs}>')
+    demo = once(demo, "<title>Post a deal · DispoHype</title>", f"<title>{title} · DispoHype (demo)</title>")
+    demo = once(demo, "<body>\n", "<body>\n" + BANNER.replace("{text}", banner))
+    demo = once(demo, "<script>\n(() => {", "<script>\n" + (HERE / mock).read_text() + "</script>\n<script>\n(() => {")
+    (HERE / out).write_text(demo)
+    art = once(demo, f"<title>{title} · DispoHype (demo)</title>", f"<title>{title} · DispoHype demo</title>\n" + search)
+    i = art.rindex("</body>")
+    (HERE / page).write_text(art[:i] + HOT + art[i:])
 
-    page = once(demo, "<title>Post a deal · DispoHype (demo)</title>", "<title>DispoHype voice posting demo</title>\n" + SEARCH)
-    i = page.rindex("</body>")
-    (HERE / "claude-page.html").write_text(page[:i] + HOT + page[i:])
+
+def build() -> None:
+    build_one("mock.js", "dispohype-voice-posting-demo.html", "claude-page.html", ONLINE, "Post a deal",
+              "Demo · tap the mic or type “20% off all Stiiizy pods”", SEARCH)
+    build_one("mock-brand.js", "dispohype-brand-demo.html", "claude-brand-page.html", ONLINE_BRAND, "Feature a product",
+              "Brand demo · tap the mic or type “Blue Dream 1 gram pod, 85% THC”", SEARCH_BRAND, "brand")
 
 
 if __name__ == "__main__":
     build()
-    print("built dispohype-voice-posting-demo.html and claude-page.html")
+    print("built the store and brand demo pages")

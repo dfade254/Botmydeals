@@ -22,7 +22,7 @@ from collections import defaultdict, deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from . import agent, bubble, config, listen, posts, session, store
+from . import agent, bubble, config, listen, posts, products, session, store
 
 app = FastAPI(title="DispoHype deal agent", docs_url=None, redoc_url=None)
 PANEL = pathlib.Path(__file__).with_name("panel.html")
@@ -92,8 +92,13 @@ def _today(s: dict) -> dt.date:
     return dt.datetime.now(posts.tz(s["z"])).date()
 
 
-def _drafts(raw) -> list[dict]:
-    return [p for p in (posts.shape(x) for x in (raw if isinstance(raw, list) else [])[:posts.MAX_POSTS]) if p]
+def _kind(s: dict):
+    """What this session posts: deals and events for a store, featured products for a brand."""
+    return products if s.get("k") == "brand" else posts
+
+
+def _drafts(raw, kind=posts) -> list[dict]:
+    return [p for p in (kind.shape(x) for x in (raw if isinstance(raw, list) else [])[:kind.MAX_POSTS]) if p]
 
 
 def _images(raw) -> list[str]:
@@ -128,7 +133,7 @@ async def _publish(s: dict, drafts: list[dict], transcript: str) -> dict:
         raise HTTPException(400, "There's nothing to post.")
     today, ok, problems = _today(s), [], []
     for d in drafts:
-        p, why = posts.clean(d, today)
+        p, why = _kind(s).clean(d, today)
         (problems.append(why) if why else ok.append(p))
     if problems:
         return {"ok": False, "problems": problems}
@@ -138,7 +143,8 @@ async def _publish(s: dict, drafts: list[dict], transcript: str) -> dict:
         done = store.published(k)
         if done is None:
             try:
-                done = await bubble.create_post(posts.for_bubble(p, s["s"], s["z"], transcript, k))
+                done = await bubble.create_post(_kind(s).for_bubble(p, s["s"], s["z"], transcript, k),
+                                                config.BUBBLE_WF_PRODUCT if s.get("k") == "brand" else None)
             except bubble.BubbleError as e:
                 print(f"[dealagent] bubble error for store {s['s']}: {e}")
                 results.append({"title": p["title"], "posted": False})
@@ -158,13 +164,14 @@ async def new_session(request: Request):
     if not hmac.compare_digest(auth, f"Bearer {config.API_KEY}"):
         raise HTTPException(401, "Wrong API key.")
     b = await _json(request, 4000)
-    store_id = str(b.get("store_id") or "").strip()
+    brand = b.get("account_type") == "brand"            # brands post featured products, stores post deals
+    store_id = str(b.get("brand_id" if brand else "store_id") or "").strip()
     if not store_id or len(store_id) > 100:
-        raise HTTPException(400, "store_id is required.")
-    name = str(b.get("store_name") or "your store").strip()[:80]
+        raise HTTPException(400, "brand_id is required." if brand else "store_id is required.")
+    name = str(b.get("brand_name" if brand else "store_name") or ("your brand" if brand else "your store")).strip()[:80]
     zone = str(b.get("timezone") or config.DEFAULT_TZ).strip()
     zone = zone if posts.tz(zone).key == zone else config.DEFAULT_TZ
-    token, exp = session.mint(store_id, name, zone, str(b.get("user_id") or "")[:100])
+    token, exp = session.mint(store_id, name, zone, str(b.get("user_id") or "")[:100], "brand" if brand else "store")
     base = str(request.base_url).rstrip("/")
     if config.TRUST_PROXY and request.headers.get("x-forwarded-proto") == "https":
         base = base.replace("http://", "https://", 1)
@@ -189,7 +196,7 @@ def demo():
 @app.get("/api/me")
 def me(request: Request):
     s = _session(request)
-    return {"store": s["n"], "server_listening": config.have_stt(), "connected": config.have_bubble()}
+    return {"store": s["n"], "mode": "brand" if s.get("k") == "brand" else "store", "server_listening": config.have_stt(), "connected": config.have_bubble()}
 
 
 @app.post("/api/talk")
@@ -201,15 +208,15 @@ async def talk(request: Request):
     said = str(b.get("said") or "").strip()[:1500]
     if not said:
         raise HTTPException(400, "Say or type the deal first.")
-    drafts = _drafts(b.get("posts"))
+    drafts = _drafts(b.get("posts"), _kind(s))
     try:
         r = await agent.reply(s, said, drafts, str(b.get("last_say") or "")[:500], _history(b.get("history")))
     except Exception as e:                      # the panel stays usable; the error is logged here
         print(f"[dealagent] claude error for store {s['s']}: {type(e).__name__}: {e}")
         raise HTTPException(502, "The assistant didn't answer. Try again in a moment.")
     action = r.get("action") if r.get("action") in ("draft", "publish", "cancel") else "draft"
-    new = _with_images(_drafts(r.get("posts")), _images(b.get("posts"))) if action != "cancel" else []
-    asking = r.get("asking") if action == "draft" and r.get("asking") in ("deal", "categories", "description", "fine_print", "end_date") else ""
+    new = _with_images(_drafts(r.get("posts"), _kind(s)), _images(b.get("posts"))) if action != "cancel" else []
+    asking = r.get("asking") if action == "draft" and r.get("asking") in _kind(s).ASKING else ""
     out = {"action": action, "asking": asking, "say": str(r.get("say") or "")[:600], "posts": new}
     if action == "publish":
         out["published"] = await _publish(s, new, str(b.get("transcript") or said))
@@ -221,7 +228,7 @@ async def publish(request: Request):
     s = _session(request)
     limit("publish", s["s"])
     b = await _json(request, PHOTO_BODY)
-    return await _publish(s, _with_images(_drafts(b.get("posts")), _images(b.get("posts"))), str(b.get("transcript") or ""))
+    return await _publish(s, _with_images(_drafts(b.get("posts"), _kind(s)), _images(b.get("posts"))), str(b.get("transcript") or ""))
 
 
 @app.post("/api/listen")

@@ -4,6 +4,9 @@ Dispensary staff tap a mic and say their deal or event. The agent writes the pos
 and posts it to the DispoHype Bubble site when they say "yes". Anything that might break cannabis
 advertising rules gets flagged and goes to DispoHype for review instead of going live.
 
+Brands get their own version for **featured products**: the same panel switches to it when Bubble opens a brand session (`"account_type": "brand"`), asks for product, type, details, where to buy and how long to feature it, and posts to the `dealagent_create_product` workflow (`products.py`).
+
+- **Try the demos (no server needed):** `demo/dispohype-voice-posting-demo.html` (stores) and `demo/dispohype-brand-demo.html` (brands). Rebuild them with `python dealagent/demo/build.py` after changing `panel.html`.
 - **Bubble setup (for Bubble's AI agent or a Bubble builder):** [BUBBLE_SETUP.md](BUBBLE_SETUP.md)
 - **The panel:** `panel.html`, in DispoHype's black-and-neon-green look. To restyle it, change the variables at the top of its `<style>` block.
 

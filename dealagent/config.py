@@ -22,6 +22,7 @@ SESSION_HOURS = float(os.environ.get("DEALAGENT_SESSION_HOURS", "12"))
 #   live: https://dispohype.com/api/1.1/wf      test: https://dispohype.com/version-test/api/1.1/wf
 BUBBLE_WF_BASE = os.environ.get("BUBBLE_WF_BASE", "").rstrip("/")
 BUBBLE_WF_NAME = os.environ.get("BUBBLE_WF_NAME", "dealagent_create_post")
+BUBBLE_WF_PRODUCT = os.environ.get("BUBBLE_WF_PRODUCT", "dealagent_create_product")   # brands' featured products
 BUBBLE_API_TOKEN = os.environ.get("BUBBLE_API_TOKEN", "")
 
 # Pages allowed to show the panel in an iframe.

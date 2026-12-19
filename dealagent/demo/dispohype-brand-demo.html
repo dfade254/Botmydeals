@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en" data-online="https://claude.ai/artifact/DXXF8cKjwV5NYgWXeVZHo5" data-mode="brand">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature a product · DispoHype (demo)</title>
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap");
+  /* ===== Theme: DispoHype (black + neon green). Change these to restyle. ===== */
+  :root {
+    --bg: #080808;
+    --card: #111111;
+    --card-2: #161616;
+    --line: #242424;
+    --line-green: rgba(40, 248, 96, .28);
+    --text: #f5f5f5;
+    --muted: #9a9a9a;
+    --green: #28f860;                        /* "ALWAYS HYPED." */
+    --green-dark: #0b1f12;                   /* outline-button fill */
+    --lime: #b3f23a;                         /* "Zero hassle." / events */
+    --amber: #fbbf24;                        /* needs review */
+    --danger: #ff5c7a;
+    --glow: 0 0 24px rgba(40, 248, 96, .45);
+    --radius: 16px;
+    --display: "Anton", Impact, "Arial Narrow Bold", sans-serif;
+    --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 15px/1.45 var(--font); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 18px 120px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header .row { margin-left: auto; min-width: 0; }
+  .eyebrow { display: flex; align-items: center; gap: 10px; color: var(--green); font-size: 12px; font-weight: 800;
+             letter-spacing: .18em; text-transform: uppercase; }
+  .eyebrow::before { content: ""; width: 28px; height: 3px; background: var(--green); border-radius: 2px; }
+  h1 { margin: 10px 0 0; font: 400 44px/0.98 var(--display); text-transform: uppercase; letter-spacing: .005em; }
+  h1 span { display: block; color: var(--green); text-shadow: var(--glow); }
+  .store { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--green);
+           background: var(--green-dark); border: 1.5px solid var(--line-green); padding: 8px 12px; border-radius: 12px;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  .iconbtn { background: var(--card); border: 1.5px solid var(--line); color: var(--text); width: 38px; height: 38px;
+             border-radius: 12px; cursor: pointer; display: grid; place-items: center; flex: none; }
+  .iconbtn svg { width: 18px; height: 18px; }
+  .lede { color: var(--muted); margin: 12px 0 0; }
+  .lede b { color: var(--text); font-weight: 700; }
+
+  /* mic */
+  .stage { display: grid; place-items: center; padding: 26px 0 6px; }
+  .mic { position: relative; width: 132px; height: 132px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+         background: var(--green); box-shadow: 0 0 0 8px rgba(40, 248, 96, .08), 0 0 50px rgba(40, 248, 96, .35);
+         transition: transform .15s ease; -webkit-tap-highlight-color: transparent; }
+  .mic:active { transform: scale(.96); }
+  .mic .core { position: absolute; inset: 5px; border-radius: 50%; background: #0c0c0c; display: grid; place-items: center; }
+  .mic svg { width: 46px; height: 46px; color: var(--green); filter: drop-shadow(0 0 8px rgba(40, 248, 96, .6)); }
+  .mic::before, .mic::after { content: ""; position: absolute; inset: -10px; border-radius: 50%;
+         border: 2px solid var(--green); opacity: 0; pointer-events: none; }
+  .listening .mic::before { animation: ring 1.6s ease-out infinite; }
+  .listening .mic::after { animation: ring 1.6s .8s ease-out infinite; border-color: var(--lime); }
+  .listening .mic .core { background: var(--green-dark); }
+  .thinking .mic { background: conic-gradient(var(--green), transparent 70%, var(--green)); animation: spin 1.4s linear infinite; }
+  .thinking .mic .core { animation: spin 1.4s linear infinite reverse; }
+  @keyframes ring { from { transform: scale(.9); opacity: .9; } to { transform: scale(1.45); opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .level { position: absolute; inset: -6px; border-radius: 50%; background: var(--green); filter: blur(20px);
+           opacity: 0; transition: opacity .08s linear; z-index: -1; }
+  .status { margin-top: 18px; font: 400 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: .02em;
+            text-align: center; min-height: 26px; }
+  .hint { color: var(--muted); font-size: 14px; text-align: center; margin-top: 6px; }
+
+  /* the step card under the mic: what to say next */
+  .step { width: 100%; margin-top: 16px; padding: 14px 16px 16px; border-radius: var(--radius); background: var(--card);
+          border: 1.5px solid var(--line-green); box-shadow: 0 0 24px rgba(40, 248, 96, .10); text-align: left; }
+  .step.hide { display: none; }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .steps div { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+               padding-top: 7px; border-top: 3px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .steps .cur { overflow: visible; }
+  .steps .ok { color: var(--green); border-color: rgba(40, 248, 96, .45); }
+  .steps .cur { color: var(--green); border-color: var(--green); }
+  .stepq { font: 400 26px/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; margin-top: 12px; }
+  .stepq small { display: block; font: 700 11px/1 Inter, system-ui, sans-serif; letter-spacing: .14em; color: var(--green); margin-bottom: 6px; }
+  .stepex { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chips:empty { display: none; }
+  .chip { background: transparent; color: var(--text); border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 12px;
+          font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+  .chip:hover { border-color: var(--green); }
+  .chip.cat.on { background: var(--green-dark); border-color: var(--green); color: var(--green); }
+  .chip.cat.on::before { content: "✓ "; }
+  .chip.go { background: var(--green); color: #031a09; border-color: var(--green); font-weight: 800; }
+
+  /* agent speech + what was heard */
+  .say { margin: 22px 0 0; padding: 14px 16px; border-radius: var(--radius); background: var(--card);
+         border: 1.5px solid var(--line); display: none; }
+  .say.on { display: block; }
+  .say .who { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--green); margin-bottom: 4px; }
+  .heard { color: var(--muted); font-size: 13px; margin-top: 10px; font-style: italic; display: none; }
+  .heard.on { display: block; }
+
+  /* draft cards: like the site's deal cards */
+  .cards { display: grid; gap: 14px; margin-top: 18px; }
+  .card { position: relative; border-radius: var(--radius); padding: 16px; background: var(--card);
+          border: 1.5px solid var(--line-green); box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 10px 30px -18px rgba(40,248,96,.5); }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .badge { font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+           background: var(--green-dark); color: var(--green); border: 1px solid var(--line-green); }
+  .event .badge { background: #1a2208; color: var(--lime); border-color: rgba(179, 242, 58, .35); }
+  .x { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 22px; line-height: 1; }
+  input, textarea { font: inherit; color: var(--text); background: #0a0a0a; border: 1.5px solid var(--line);
+                    border-radius: 10px; padding: 9px 11px; width: 100%; outline: none; }
+  input:focus, textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .18); }
+  input.title { font: 400 26px/1.1 var(--display); text-transform: uppercase; letter-spacing: .01em;
+                background: transparent; border-color: transparent; padding: 6px 0; margin-top: 10px; }
+  input.title:focus { padding: 6px 10px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .grid .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+          color: var(--muted); margin-bottom: 5px; }
+  input[type=date], input[type=time] { color-scheme: dark; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .day { border: 1.5px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px;
+         padding: 5px 11px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .day.on { background: var(--green); color: #031a09; border-color: var(--green); }
+  textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+  .asking input, .asking textarea { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .22), var(--glow); }
+  .asking label { color: var(--green); }
+  .askhint { font-size: 12px; color: var(--green); margin-top: 5px; font-weight: 700; }
+  /* feature photo on the card */
+  .photo { margin-top: 12px; border-radius: 12px; overflow: hidden; position: relative; }
+  .photo img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+  .photo .acts { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .photo .acts button { background: rgba(0, 0, 0, .72); color: #fff; border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px;
+                        padding: 6px 12px; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
+  .addphoto { width: 100%; margin-top: 12px; padding: 18px 12px; border-radius: 12px; border: 1.5px dashed var(--line-green);
+              background: transparent; color: var(--green); font: 800 13px Inter, system-ui, sans-serif; letter-spacing: .08em;
+              text-transform: uppercase; cursor: pointer; }
+  .addphoto.asking { border-color: var(--green); box-shadow: 0 0 0 3px rgba(40, 248, 96, .22), var(--glow); }
+  .flag { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; color: #fde68a;
+          background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .3); }
+  .flag b { color: var(--amber); }
+
+  /* bottom bar */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+         background: linear-gradient(180deg, transparent, rgba(8, 8, 8, .95) 30%); }
+  .bar .inner { max-width: 640px; margin: 0 auto; display: flex; gap: 10px; }
+  .type { flex: 1; display: flex; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px;
+          padding: 4px 4px 4px 14px; }
+  .type:focus-within { border-color: var(--green); }
+  .type input { border: 0; background: transparent; padding: 8px 0; box-shadow: none; }
+  .send { border: 0; border-radius: 10px; width: 42px; background: var(--green-dark); color: var(--green); cursor: pointer; font-size: 16px; }
+  .post { border: 0; border-radius: 14px; padding: 0 22px; font: 800 15px var(--font); letter-spacing: .08em;
+          text-transform: uppercase; color: #031a09; background: var(--green); cursor: pointer; box-shadow: var(--glow); display: none; }
+  .post.on { display: block; }
+  .post:disabled { opacity: .5; cursor: default; }
+
+  /* done */
+  .done { text-align: center; padding: 26px 16px; margin-top: 18px; border-radius: var(--radius);
+          background: var(--card); border: 1.5px solid var(--line-green); display: none; }
+  .done.on { display: block; animation: pop .35s ease; }
+  .done .big { font: 400 40px/1 var(--display); text-transform: uppercase; color: var(--green); text-shadow: var(--glow); }
+  .done ul { list-style: none; padding: 0; margin: 14px 0 0; color: var(--muted); }
+  .done li { margin: 4px 0; }
+  .done .rv { color: var(--amber); }
+  .ghost { margin-top: 16px; background: var(--green-dark); border: 1.5px solid var(--line-green); color: var(--green);
+           border-radius: 14px; padding: 11px 20px; font: 800 13px var(--font); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+  .opentab { display: none; text-decoration: none; }
+  .opentab.on { display: inline-block; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+  .err { color: var(--danger); }
+  @media (max-width: 420px) { .grid { grid-template-columns: 1fr; } .mic { width: 116px; height: 116px; } h1 { font-size: 40px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div style="background:#28f860;color:#031a09;text-align:center;font:800 12px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:8px 12px">Brand demo · tap the mic or type “Blue Dream 1 gram pod, 85% THC”</div>
+<div class="wrap" id="app">
+  <header>
+    <div class="eyebrow">Post by voice</div>
+    <div class="row">
+      <div class="store" id="store">…</div>
+      <button class="iconbtn" id="voice" title="Spoken replies on/off" aria-label="Spoken replies on/off"></button>
+    </div>
+  </header>
+  <h1 id="h1">Say the deal.<span>We post it.</span></h1>
+  <p class="lede" id="lede"><b>Deals and events in seconds.</b> Tap the mic, say it like you'd tell a customer, then say “yes, post it.”</p>
+
+  <div class="stage">
+    <button class="mic" id="mic" aria-label="Tap to talk">
+      <div class="level" id="level"></div>
+      <div class="core"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></div>
+    </button>
+    <div class="status" id="status">Tap and tell me your deal</div>
+    <div class="hint" id="hint"></div>
+    <div class="step" id="step" aria-live="polite">
+      <div class="steps" id="steps"></div>
+      <div class="stepq" id="stepq"></div>
+      <div class="stepex" id="stepex"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <a class="ghost opentab" id="openTab" target="_blank" rel="noopener">Open with mic →</a>
+  </div>
+
+  <div class="say" id="say"><div class="who">Your assistant</div><div id="sayText"></div><div class="heard" id="heard"></div></div>
+  <div class="cards" id="cards"></div>
+  <div class="done" id="done"><div class="big" id="doneHead">You're live.</div><ul id="doneList"></ul>
+    <button class="ghost" id="again">Post another →</button></div>
+</div>
+
+<input type="file" id="photoIn" accept="image/*" hidden>
+<div class="bar"><div class="inner">
+  <div class="type" id="typeForm"><input id="typed" placeholder="Or type it…" autocomplete="off" maxlength="1500" enterkeyhint="send">
+    <button class="send" id="sendBtn" type="button" aria-label="Send">➤</button></div>
+  <button class="post" id="post">Post it</button>
+</div></div>
+
+<script>
+/* DEMO ONLY: a pretend server for the brand version, so the demo works on its own. It walks through
+   the same questions as the real agent (product, type, details, where to buy, how long to feature it)
+   with simple rules where the real agent uses Claude. Nothing here is posted anywhere. */
+(() => {
+  const FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+  const today = () => { const t = new Date(); t.setHours(12, 0, 0, 0); return t; };
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const nextDow = i => addDays(today(), (i - today().getDay() + 7) % 7);
+  const fmt = s => new Date(s + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  const titleCase = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+  const sentence = s => { s = s.trim().replace(/\s+/g, " "); if (!s) return s; s = s[0].toUpperCase() + s.slice(1); return /[.!?]$/.test(s) ? s : s + "."; };
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const SKIP = /^(none|no|nope|nah|nothing|skip|n\/?a|not really|no thanks)\b/i;
+  const YES = /^(yes|yep|yeah|yup|post|post it|feature|feature it|looks good|confirm|do it|go ahead|sounds good)\b/i;
+  // "thirty five" -> 35, "35" -> 35
+  const words = t => { let n = 0, hit = false; for (const w of t.toLowerCase().split(/[\s-]+/)) if (w in NUM) { n += NUM[w]; hit = true; } else if (/^\d+(\.\d+)?$/.test(w)) { n += +w; hit = true; } return hit ? n : null; };
+
+  const TYPES = [["Vapes", /\b(pods?|carts?|cartridges?|vapes?|disposables?|all[- ]in[- ]ones?)\b/], ["Pre-rolls", /\b(pre-?rolls?|joints?|blunts?|infused rolls?)\b/],
+    ["Edibles", /\b(gumm\w*|edibles?|chocolates?|chews?|mints?|candies|baked goods?)\b/], ["Beverages", /\b(drinks?|beverages?|sodas?|seltzers?|shots?)\b/],
+    ["Concentrates", /\b(concentrates?|wax|dabs?|shatter|rosin|resin|badder|budder|diamonds|sauce)\b/], ["Tinctures", /\b(tinctures?|drops)\b/],
+    ["Topicals", /\b(topicals?|lotions?|balms?|creams?|salves?)\b/], ["Accessories", /\b(batter(y|ies)|grinders?|rigs?|pipes?|papers|lighters?)\b/],
+    ["Flower", /\b(flower|eighths?|ounces?|oz|buds?|smalls|quarters?)\b/]];
+  const typeIn = t => (TYPES.find(([name, re]) => re.test(t.toLowerCase()) || t.toLowerCase().includes(name.toLowerCase())) || [""])[0];
+
+  function parseEnd(text) {
+    const s = text.toLowerCase(), t = today();
+    if (/\b(no end|until further notice|ongoing|indefinitely)\b/.test(s)) return { end: addDays(t, 30), open: true };
+    if (/\b(today|tonight)\b/.test(s)) return { end: t };
+    if (/\btomorrow\b/.test(s)) return { end: addDays(t, 1) };
+    if (/\b(end of (the )?month|month end|all month|this month)\b/.test(s)) return { end: new Date(t.getFullYear(), t.getMonth() + 1, 0, 12) };
+    if (/\b(end of (the )?week|this weekend|weekend)\b/.test(s)) return { end: nextDow(0) };
+    const n = s.match(/\b(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week|month)s?\b/);
+    if (n) { const k = NUM[n[1]] || +n[1]; return { end: n[2] === "day" ? addDays(t, k) : n[2] === "week" ? addDays(t, 7 * k) : addDays(t, 30 * k) }; }
+    const md = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?/);
+    if (md) { const d = new Date(t.getFullYear(), MONTHS.indexOf(md[1].slice(0, 3)), +md[2], 12); if (d < t) d.setFullYear(d.getFullYear() + 1); return { end: d }; }
+    const num = s.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+    if (num) { const d = new Date(t.getFullYear(), +num[1] - 1, +num[2], 12); if (d < t) d.setFullYear(d.getFullYear() + 1); return { end: d }; }
+    const dow = s.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+    if (dow) return { end: nextDow(FULL.indexOf(dow[1])) };
+    return null;
+  }
+
+  function flagsIn(text) {
+    const s = text.toLowerCase(), f = [];
+    if (/anxiety|sleep|pain|cure|heal|medical|insomnia|depress|relief|relax you|stress/.test(s)) f.push("Health claim: describe the product, not what it does for you.");
+    if (/kids?|cartoon|candy land|toy/.test(s)) f.push("Wording that could appeal to minors.");
+    if (/wrecked|blazed|faded|get high|couch ?lock/.test(s)) f.push("Wording that encourages overconsumption: keep it factual.");
+    return f;
+  }
+
+  // The first thing they say: the product, plus anything else they mentioned.
+  function newProduct(said) {
+    const s = said.toLowerCase();
+    let price = "";
+    const pd = said.match(/\$\s?(\d+(?:\.\d{2})?)/) || said.match(/\b([\w -]+?)\s+dollars?\b/i);
+    if (pd) { const v = /^\d/.test(pd[1]) ? +pd[1] : words(pd[1].split(/,|\bfor\b|\bat\b/).pop()); if (v) price = `$${v}`; }
+    const pct = s.match(/(\d{1,2}(?:\.\d)?)\s*(%|percent)\s*(thc|cbd)?/), mg = s.match(/(\d+)\s*(mg|milligrams?)/);
+    const thc = pct ? `${pct[1]}% ${(pct[3] || "thc").toUpperCase()}` : mg ? `${mg[1]}mg THC` : "";
+    const g = s.match(/\b(\d+(?:\.\d+)?|one|two|half(?: a)?|a)\s*(g|grams?)\b/), pack = s.match(/\b(\d+|two|five|ten)[- ]pack\b/);
+    const size = /\beighth\b/.test(s) ? "3.5g" : g ? `${/half/.test(g[1]) ? "0.5" : NUM[g[1]] || g[1]}g` : pack ? `${NUM[pack[1]] || pack[1]}-pack` : "";
+    const strain = (s.match(/\b(indica|sativa|hybrid|cbd)\b/) || [, ""])[1];
+    let name = said.split(/,|\.\s|\bat\b|\bfor\b|\bthat\b|\bwith\b/i)[0]
+      .replace(/^(we'?re|we are|i'?m|i want to|i'd like to|let'?s)\s+/i, "").replace(/^(featuring|feature|post|posting|introducing|launching|we have|we got)\s+/i, "")
+      .replace(/^(our|the|a|an|new)\s+/i, "").replace(/^(new)\s+/i, "")
+      .replace(/\b(\d+(?:\.\d+)?|one|half(?: a)?)\s*(g|grams?)\b/i, m => `${/half/i.test(m) ? "0.5" : NUM[m.split(/\s/)[0].toLowerCase()] || parseFloat(m)}g`)
+      .replace(/\s*\d+(\.\d)?\s*(%|percent).*$/i, "").replace(/\s*\$\s?\d+.*$/, "").trim();
+    if (!name || name.split(" ").length > 9) return null;
+    return {
+      name: titleCase(name).replace(/(\d)G\b/g, "$1g").slice(0, 80), product_type: typeIn(said), strain: strain ? titleCase(strain).replace("Cbd", "CBD") : "",
+      size, thc, price, description: "", where_to_buy: "", start_date: iso(today()), end_date: iso(today()), compliance_flags: flagsIn(said),
+    };
+  }
+
+  let conv = { asking: "", told: {}, skipped: {} };
+  const reset = () => { conv = { asking: "", told: {}, skipped: {} }; };
+
+  function nextQuestion(p) {
+    if (!p.product_type && !conv.skipped.product_type) return ["product_type", "What type of product is it? Tap one or say it."];
+    if (!p.description && !conv.skipped.description) return ["description", "Give me a short description shoppers will see. Flavor, aroma, strain, that kind of thing."];
+    if (!p.where_to_buy && !conv.skipped.where_to_buy) return ["where_to_buy", "Where can shoppers find it? Name the dispensaries, or say all our retailers."];
+    if (!conv.told.end) return ["end_date", "How long should we feature it? A week, two weeks, the end of the month?"];
+    return ["", ""];
+  }
+  function wrapUp(p) {
+    const flag = (p.compliance_flags || []).length ? " Heads up: I flagged some wording, so DispoHype will review it before it shows." : "";
+    const bits = [p.size, p.thc, p.price].filter(Boolean).join(", ");
+    return `All set: ${p.name}${bits ? ` (${bits})` : ""}, featured until ${fmt(p.end_date)}.${flag} Add a product photo if you like, then say feature it or tap Feature.`;
+  }
+  function addFlags(p, text) { for (const f of flagsIn(text)) if (!p.compliance_flags.includes(f)) p.compliance_flags.push(f); }
+
+  function talk(body) {
+    const said = String(body.said || "").trim();
+    const posts = (body.posts || []).map(p => ({ ...p, compliance_flags: [...(p.compliance_flags || [])] }));
+    const out = (say, asking = "") => { conv.asking = asking; return { action: "draft", asking, say, posts }; };
+    if (!posts.length && conv.asking !== "product") reset();
+
+    if (posts.length && YES.test(said)) {
+      reset();
+      return { action: "publish", asking: "", say: "Done. In the real app it's now featured on DispoHype.", posts,
+        published: { ok: true, results: posts.map(p => ({ title: p.name, posted: true, id: "demo", review: !!(p.compliance_flags || []).length })) } };
+    }
+    if (/^(cancel|scrap|start over|never ?mind|delete (it|that))\b/i.test(said)) { reset(); return { action: "cancel", asking: "", say: "Okay, scrapped. Tap the mic when you've got the next one.", posts: [] }; }
+
+    const p = posts[posts.length - 1];
+    const pr = said.match(/\bmake it \$?\s?(\d+(?:\.\d{2})?)\b/i);
+    if (p && pr) { p.price = `$${pr[1]}`; const [k, q] = nextQuestion(p); return out(`Price is now ${p.price}. ${q || wrapUp(p)}`, k); }
+
+    if (p && /^i filled in the .* myself\.?$/i.test(said)) {
+      if (conv.asking === "end_date") conv.told.end = true;
+      else if (conv.asking && !p[conv.asking]) conv.skipped[conv.asking] = true;
+      const [k, q] = nextQuestion(p); return out(`Thanks. ${q || wrapUp(p)}`, k);
+    }
+
+    if (p && conv.asking && conv.asking !== "product") {
+      const skip = SKIP.test(said), clean = said.replace(/^(um+|uh+|so|ok(ay)?|yeah|well)[,\s]+/i, "");
+      if (conv.asking === "product_type") {
+        const t = typeIn(said);
+        if (!t && !skip) return out("Sorry, which type? Flower, pre-rolls, vapes, concentrates, edibles, beverages, tinctures, topicals or accessories.", "product_type");
+        if (t) p.product_type = t; else conv.skipped.product_type = true;
+        const [k, q] = nextQuestion(p); return out(`${t ? `${t}, got it.` : "Okay."} ${q || wrapUp(p)}`, k);
+      }
+      if (conv.asking === "description") {
+        if (skip) conv.skipped.description = true;
+        let note = "";
+        if (!skip) {
+          p.description = sentence(clean.replace(/^(the )?description( is|:)?\s*/i, "").replace(/^(it'?s|it is)\s+/i, "")).slice(0, 500);
+          const before = p.compliance_flags.length; addFlags(p, said);
+          if (p.compliance_flags.length > before) note = " Heads up: health claims can't be advertised, so I flagged it. Reword it on the card, or DispoHype will review it first.";
+        } else conv.skipped.description = true;
+        const [k, q] = nextQuestion(p); return out(`${skip ? "No description, that's fine." : "Got it."}${note} ${q || wrapUp(p)}`, k);
+      }
+      if (conv.asking === "where_to_buy") {
+        if (skip) conv.skipped.where_to_buy = true;
+        else p.where_to_buy = sentence(clean.replace(/^(you can (find|get) it|it'?s|available)\s+(at|in|on)?\s*/i, "")).replace(/\.$/, "").slice(0, 300);
+        const [k, q] = nextQuestion(p); return out(`${skip ? "Okay." : "Added."} ${q || wrapUp(p)}`, k);
+      }
+      if (conv.asking === "end_date") {
+        const r = parseEnd(said);
+        if (!r) return out("Sorry, I didn't catch that. How long should we feature it? For example: two weeks, or the end of the month.", "end_date");
+        p.end_date = iso(r.end); conv.told.end = true;
+        const [k, q] = nextQuestion(p);
+        return out(q ? `Featured until ${fmt(p.end_date)}. ${q}` : wrapUp(p), k);
+      }
+    }
+
+    const made = newProduct(said);
+    if (!made) {
+      if (p) { const [k, q] = nextQuestion(p); return out(`Sorry, I didn't follow that. ${q || "Want me to feature it, or change something?"}`, k); }
+      return out("What product are you featuring? For example: Blue Dream 1 gram pod, 85% THC.", "product");
+    }
+    reset(); posts.push(made);
+    const [k, q] = nextQuestion(made);
+    const typed = made.product_type ? ` I put it under ${made.product_type}.` : "";
+    return out(`Got it: ${made.name}.${typed} ${q || wrapUp(made)}`, k);
+  }
+
+  window.fetch = async (url, opts = {}) => {
+    await new Promise(r => setTimeout(r, 500));
+    const body = opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : {};
+    if (url === "/api/me") return json({ store: "Brand (demo)", mode: "brand", server_listening: false, connected: true });
+    if (url === "/api/talk") return json(talk(body));
+    if (url === "/api/publish") {
+      reset();
+      return json({ ok: true, results: (body.posts || []).map(p => ({ title: p.name, posted: true, id: "demo", review: !!(p.compliance_flags || []).length })) });
+    }
+    return json({ detail: "Not in the demo." }, 404);
+  };
+})();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const token = new URLSearchParams(location.hash.slice(1)).get("t") || "";
+  try { if (location.hash) history.replaceState(null, "", location.pathname + location.search); } catch {}   // keep the link out of the address bar
+  const saved = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };   // storage can be blocked in embedded frames
+  const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const S = { posts: [], lastSay: "", transcript: [], history: [], asking: "", busy: false, serverListening: false,
+              speak: saved.get("dh_speak") !== "0" };
+  const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+  const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
+
+  async function api(path, body, raw) {
+    const r = await fetch(path, { method: body === undefined && !raw ? "GET" : "POST",
+      headers: Object.assign({ Authorization: "Bearer " + token }, raw ? { "Content-Type": raw.type || "audio/webm" } : body !== undefined ? { "Content-Type": "application/json" } : {}),
+      body: raw ? raw : body !== undefined ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || "Something went wrong. Try again.");
+    return j;
+  }
+
+  function status(t, hint, err) { $("status").textContent = t; $("status").classList.toggle("err", !!err); $("hint").textContent = hint || ""; }
+  function mode(m) { const a = $("app"); a.classList.toggle("listening", m === "listening"); a.classList.toggle("thinking", m === "thinking"); }
+  function setVoiceIcon() { $("voice").innerHTML = S.speak ? ICON_ON : ICON_OFF; }
+
+  function speak(text) {
+    if (!S.speak || !("speechSynthesis" in window) || !text) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u);
+  }
+
+  function say(text, heard) {
+    $("say").classList.add("on"); $("sayText").textContent = text; S.lastSay = text;
+    $("heard").classList.toggle("on", !!heard); $("heard").textContent = heard ? "You said: “" + heard + "”" : "";
+    speak(text);
+  }
+
+  // ----- draft cards (built with DOM calls, never from HTML strings) -----
+  function el(tag, props, kids) { const e = document.createElement(tag); Object.assign(e, props || {}); (kids || []).forEach(k => e.append(k)); return e; }
+  function field(p, key, labelText, type, cls, ask) {
+    const i = type === "area" ? el("textarea", { value: p[key] || "", rows: 2 }) : el("input", { type: type || "text", value: p[key] || "" });
+    i.addEventListener("input", () => { p[key] = i.value; });
+    const box = el("div", { className: (cls || "") + (ask === key ? " asking" : "") }, [el("label", { textContent: labelText }), i]);
+    if (ask === key) {
+      box.append(el("div", { className: "askhint", textContent: "Say it, or type it here" }));
+      // Filled the lit-up box by hand: tell the agent so it moves on to the next question.
+      i.addEventListener("change", () => { if (i.value.trim() && S.asking === key) send(`I filled in the ${labelText.toLowerCase()} myself.`); });
+    }
+    return box;
+  }
+  // ----- two versions: stores post deals and events, brands feature products -----
+  const CATS = ["Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card"];
+  const TYPES = ["Flower", "Pre-rolls", "Vapes", "Concentrates", "Edibles", "Beverages", "Tinctures", "Topicals", "Accessories"];
+  const STRAINS = ["Indica", "Sativa", "Hybrid", "CBD"];
+  const MODES = {
+    store: {
+      first: "deal", h1: ["Say the deal.", "We post it."], idle: "Tap and tell me your deal", verb: "Post", yes: "Yes, post it",
+      lede: ["Deals and events in seconds.", " Tap the mic, say it like you'd tell a customer, then say “yes, post it.”"],
+      again: "Post another →", posted: "Done. It's live on DispoHype.", photo: "Add a feature image", title: "Post a deal",
+      steps: [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"], ["photo", "Photo"]],
+      pick: { step: "categories", field: "categories", list: CATS, multi: true },
+      info: (now, ev) => ({
+        deal: ["What's the deal?", "Like “20% off all Stiiizy pods” or “Cookies pop-up Saturday 2 to 6.”", []],
+        categories: ["Add categories", "Tap every one that fits, or say them. Then tap Done.", []],
+        description: [ev ? "What's happening at the event?" : "Describe it for shoppers",
+          ev ? "Like “Meet the Cookies team, free merch while it lasts.”" : "Like “Every flavor, all strengths. Stock up for the weekend.”", ["Skip"]],
+        fine_print: [ev ? "Anything shoppers should know?" : "Any fine print?", "Tap one, say your own, or say none.",
+          ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "Can't combine with other offers", "None"]],
+        end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.", ["Today", "Sunday", "End of the month", "No end date"]],
+        photo: ["Add a feature image", "A photo of the product or your shop makes the deal stand out. Take one or pick from your phone.", []],
+      })[now],
+      card: storeCard,
+    },
+    brand: {
+      first: "product", h1: ["Say the product.", "We feature it."], idle: "Tap and tell me the product", verb: "Feature", yes: "Yes, feature it",
+      lede: ["Featured products in seconds.", " Tap the mic, tell us about the product like you'd pitch a budtender, then say “feature it.”"],
+      again: "Feature another →", posted: "Done. It's featured on DispoHype.", photo: "Add a product photo", title: "Feature a product",
+      steps: [["product", "Product"], ["product_type", "Type"], ["description", "Details"], ["where_to_buy", "Where to buy"], ["end_date", "Featured until"], ["photo", "Photo"]],
+      pick: { step: "product_type", field: "product_type", list: TYPES, multi: false },
+      info: now => ({
+        product: ["What are you featuring?", "Like “Blue Dream 1 gram pod, 85% THC, thirty-five dollars.”", []],
+        product_type: ["What type is it?", "Tap one, or say it.", []],
+        description: ["Describe it for shoppers", "Flavor, aroma, strain, how it's made. Skip health benefits; those can't be advertised.", ["Skip"]],
+        where_to_buy: ["Where can shoppers find it?", "Name the dispensaries, or tap one.", ["All our retailers", "Online at our site", "Skip"]],
+        end_date: ["How long should we feature it?", "Tap one, or say a date.", ["1 week", "2 weeks", "End of the month", "30 days"]],
+        photo: ["Add a product photo", "A clear shot of the product or its packaging. Featured products with a photo stand out.", []],
+      })[now],
+      card: brandCard,
+    },
+  };
+  let M = MODES[document.documentElement.dataset.mode === "brand" ? "brand" : "store"];
+  function applyMode() {
+    $("h1").replaceChildren(M.h1[0], el("span", { textContent: M.h1[1] }));
+    $("lede").replaceChildren(el("b", { textContent: M.lede[0] }), M.lede[1]);
+    $("again").textContent = M.again; document.title = M.title + " · DispoHype";
+    if (!S.posts.length && !S.busy) status(M.idle, $("hint").textContent);
+    render();
+  }
+  function pickChip(p, c, cls) {
+    const pk = M.pick, cur = p[pk.field], on = pk.multi ? (cur || []).includes(c) : cur === c;
+    const b = el("button", { className: cls + (on ? " on" : ""), type: "button", textContent: c });
+    b.setAttribute("aria-pressed", on);
+    b.onclick = () => {
+      if (pk.multi) { p[pk.field] = pk.list.filter(v => v === c ? !on : (cur || []).includes(v)); render(); }
+      else { p[pk.field] = on ? "" : c; render(); if (!on && S.asking === pk.step) send(`It's ${c}.`); }
+    };
+    return b;
+  }
+
+  // ----- the step card under the mic -----
+  function renderStep() {
+    const p = S.posts[S.posts.length - 1];
+    const now = S.asking || (!p ? M.first : !p.image && !S.photoSkip ? "photo" : "review");
+    const ev = (p || {}).kind === "event";
+    const at = now === "review" ? M.steps.length : M.steps.findIndex(x => x[0] === now);
+    $("steps").style.gridTemplateColumns = `repeat(${M.steps.length}, 1fr)`;
+    $("steps").replaceChildren(...M.steps.map(([k, label], i) =>
+      el("div", { className: i < at ? "ok" : i === at ? "cur" : "", title: label,
+        textContent: i === at ? (k === "end_date" && ev ? "Ends" : label) : i < at ? "✓" : "" })));
+    const [q, ex, chips] = now === "review"
+      ? ["Look it over", `Check the card below and fix anything, then say “${M.yes.toLowerCase()}” or tap ${M.verb}.`, [M.yes]]
+      : M.info(now, ev) || ["", "", []];
+    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of ${M.steps.length}` }), q);
+    $("stepex").textContent = ex;
+    if (now === "photo" && p) {
+      $("chips").replaceChildren(
+        Object.assign(el("button", { className: "chip go", type: "button", textContent: "📷 Upload photo" }), { onclick: () => pickPhoto(p) }),
+        Object.assign(el("button", { className: "chip", type: "button", textContent: "Skip" }), { onclick: () => { S.photoSkip = true; render(); } }));
+    } else if (now === M.pick.step && p) {
+      $("chips").replaceChildren(...M.pick.list.map(c => pickChip(p, c, "chip cat")),
+        ...(M.pick.multi ? [Object.assign(el("button", { className: "chip go", type: "button", textContent: "Done →" }),
+          { onclick: () => send("Done with categories.") })] : []));
+    } else $("chips").replaceChildren(...chips.map(c => {
+      const b = el("button", { className: "chip" + (c === M.yes ? " go" : ""), type: "button", textContent: c });
+      b.onclick = () => send(c === "Skip" ? "none" : c);
+      return b;
+    }));
+    $("step").classList.toggle("hide", $("done").classList.contains("on"));
+  }
+
+  // ----- feature photo: picked on the phone, shrunk here so it uploads fast -----
+  let photoFor = null;
+  function pickPhoto(p) { photoFor = p; $("photoIn").value = ""; $("photoIn").click(); }
+  function shrink(file, max = 1280) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("That file isn't a photo this browser can open.")); };
+      img.src = url;
+    });
+  }
+  $("photoIn").onchange = async () => {
+    const f = $("photoIn").files[0], p = photoFor; if (!f || !p) return;
+    try { status("Adding your photo…"); p.image = await shrink(f); render(); status("Photo added", "Tap Change on the photo to swap it."); }
+    catch (e) { status("Couldn't add that photo", e.message || "Try a JPG or PNG.", true); }
+  };
+  function photoSlot(p, lit) {
+    if (!p.image) return Object.assign(el("button", { className: "addphoto" + (lit ? " asking" : ""), type: "button", textContent: "＋ " + M.photo }),
+      { onclick: () => pickPhoto(p) });
+    return el("div", { className: "photo" }, [el("img", { src: p.image, alt: "Feature image" }), el("div", { className: "acts" }, [
+      Object.assign(el("button", { type: "button", textContent: "Change" }), { onclick: () => pickPhoto(p) }),
+      Object.assign(el("button", { type: "button", textContent: "Remove" }), { onclick: () => { delete p.image; render(); } })])]);
+  }
+
+  function chipRow(list, isOn, onTap) {
+    const row = el("div", { className: "days" });
+    list.forEach(c => row.append(Object.assign(el("button", { className: "day" + (isOn(c) ? " on" : ""), textContent: c, type: "button" }), { onclick: () => onTap(c) })));
+    return row;
+  }
+  function cardTop(p, idx, badge) {
+    const x = el("button", { className: "x", textContent: "×", title: "Remove" });
+    x.onclick = () => { S.posts.splice(idx, 1); if (!S.posts.length) { S.asking = ""; S.history = []; S.photoSkip = false; } render(); };
+    return el("div", { className: "row" }, [badge, x]);
+  }
+  function titleInput(p, key, placeholder) {
+    const t = el("input", { className: "title", value: p[key] || "", placeholder });
+    t.addEventListener("input", () => { p[key] = t.value; });
+    return t;
+  }
+  const photoLit = (p, idx) => idx === S.posts.length - 1 && !S.asking && !p.image && !S.photoSkip;
+
+  function storeCard(p, idx, ask) {
+    const badge = el("span", { className: "badge", textContent: p.kind === "event" ? "Event" : "Deal", title: "Switch deal / event" });
+    badge.onclick = () => { p.kind = p.kind === "event" ? "deal" : "event"; render(); };
+    const cats = el("div", { className: "days" });
+    CATS.forEach(c => cats.append(pickChip(p, c, "day")));
+    const days = chipRow(DAYS, d => (p.repeat_days || []).includes(d), d => { const on = (p.repeat_days || []).includes(d);
+      p.repeat_days = on ? p.repeat_days.filter(v => v !== d) : DAYS.filter(v => v === d || (p.repeat_days || []).includes(v)); render(); });
+    return el("div", { className: "card " + p.kind }, [
+      cardTop(p, idx, badge), titleInput(p, "title", "Headline"), photoSlot(p, photoLit(p, idx)),
+      el("div", { className: "grid" }, [
+        field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
+        el("div", { className: "full" }, [el("label", { textContent: "Categories" }), cats]),
+        field(p, "description", "Description", "area", "full", ask),
+        field(p, "fine_print", "Fine print", "text", "full", ask),
+        field(p, "start_date", "Starts", "date"), field(p, "end_date", p.kind === "event" ? "Ends" : "Expires", "date", "", ask),
+        field(p, "start_time", "From (optional)", "time"), field(p, "end_time", "Until (optional)", "time"),
+        el("div", { className: "full" }, [el("label", { textContent: "Only on (leave blank for every day)" }), days]),
+      ]),
+    ]);
+  }
+
+  function brandCard(p, idx, ask) {
+    const types = el("div", { className: "days" });
+    TYPES.forEach(c => types.append(pickChip(p, c, "day")));
+    const strains = chipRow(STRAINS, c => p.strain === c, c => { p.strain = p.strain === c ? "" : c; render(); });
+    return el("div", { className: "card deal" }, [
+      cardTop(p, idx, el("span", { className: "badge", textContent: "Product" })), titleInput(p, "name", "Product name"),
+      photoSlot(p, photoLit(p, idx)),
+      el("div", { className: "grid" }, [
+        el("div", { className: "full" }, [el("label", { textContent: "Type" }), types]),
+        el("div", { className: "full" }, [el("label", { textContent: "Strain (optional)" }), strains]),
+        field(p, "size", "Size"), field(p, "thc", "Potency"),
+        field(p, "price", "Price (optional)", "text", "full"),
+        field(p, "description", "Description", "area", "full", ask),
+        field(p, "where_to_buy", "Where to buy", "text", "full", ask),
+        field(p, "start_date", "Featured from", "date"), field(p, "end_date", "Featured until", "date", "", ask),
+      ]),
+    ]);
+  }
+
+  function render() {
+    const box = $("cards"); box.replaceChildren();
+    S.posts.forEach((p, idx) => {
+      const card = M.card(p, idx, idx === S.posts.length - 1 ? S.asking : "");
+      (p.compliance_flags || []).forEach(f => card.append(el("div", { className: "flag" }, [el("b", { textContent: "Heads up: " }), f])));
+      box.append(card);
+    });
+    renderStep();
+    $("post").classList.toggle("on", S.posts.length > 0);
+    $("post").textContent = S.posts.length > 1 ? `${M.verb} all ${S.posts.length}` : `${M.verb} it`;
+  }
+
+  function showDone(pub) {
+    S.posts = []; S.asking = ""; S.history = []; S.photoSkip = false; render();
+    const list = $("doneList"); list.replaceChildren();
+    (pub.results || []).forEach(r => list.append(el("li", { className: r.review ? "rv" : "",
+      textContent: (r.posted ? "✓ " : "✗ ") + r.title + (r.review ? " (DispoHype will review it first)" : r.posted ? "" : " (didn't go through, try again)") })));
+    const review = (pub.results || []).some(r => r.review);
+    $("doneHead").textContent = review ? "Sent for review." : "You're live.";
+    $("done").classList.add("on"); renderStep();
+    return review;
+  }
+
+  async function send(said) {
+    said = (said || "").trim(); if (!said || S.busy) return;
+    S.busy = true; mode("thinking"); status("Working on it…"); S.transcript.push(said); $("done").classList.remove("on");
+    try {
+      const r = await api("/api/talk", { said, posts: S.posts, last_say: S.lastSay, history: S.history.slice(-8),
+                                          transcript: S.transcript.join("\n") });
+      S.history.push({ said, say: r.say || "" });
+      S.asking = r.action === "draft" ? (r.asking || "") : "";
+      const photos = S.posts.map(p => p.image);                    // keep photos even if the reply leaves them out
+      S.posts = r.posts || []; S.posts.forEach((p, i) => { if (!p.image && photos[i]) p.image = photos[i]; });
+      if (r.action !== "draft") S.photoSkip = false;
+      render(); say(r.say, said);
+      if (r.action === "publish" && r.published) {
+        if (r.published.ok) { const rv = showDone(r.published); S.transcript = []; status(rv ? "Sent!" : "Posted!", "Tap the mic for another one."); }
+        else if (r.published.problems) { status("Almost: fix this first", r.published.problems.join(" · "), true); }
+        else { status("Some didn't post", "Tap Post to try again.", true); }
+      } else if (S.asking) status("Your turn", "");
+      else status(S.posts.length ? "Look right?" : M.idle, "");
+      if (r.action !== "draft") S.history = [];
+    } catch (e) { status(e.message, "You can also type it below.", true); }
+    finally { S.busy = false; mode(""); }
+  }
+
+  $("post").onclick = async () => {
+    if (S.busy) return; S.busy = true; $("post").disabled = true; status(M.verb === "Post" ? "Posting…" : "Featuring…");
+    try {
+      const r = await api("/api/publish", { posts: S.posts, transcript: S.transcript.join("\n") });
+      if (r.ok) { const review = showDone(r); S.transcript = [];
+        say(review ? "Sent. DispoHype will check the wording before it goes live." : M.posted);
+        status(review ? "Sent!" : "Posted!", "Tap the mic for another one."); }
+      else if (r.problems) status("Almost: fix this first", r.problems.join(" · "), true);
+      else { status("Some didn't post", "Tap Post to try again.", true); }
+    } catch (e) { status(e.message, "", true); }
+    finally { S.busy = false; $("post").disabled = false; }
+  };
+  $("again").onclick = () => { $("done").classList.remove("on"); renderStep(); $("say").classList.remove("on"); status(M.idle); };
+  const submitTyped = () => { const v = $("typed").value; $("typed").value = ""; send(v); };   // no <form>: embedded frames may block form submits
+  $("sendBtn").onclick = submitTyped;
+  $("typed").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submitTyped(); } });
+  $("voice").onclick = () => { S.speak = !S.speak; saved.set("dh_speak", S.speak ? "1" : "0"); setVoiceIcon(); if (!S.speak && "speechSynthesis" in window) speechSynthesis.cancel(); };
+
+  // ----- listening: record a clip for the server, or the browser's own recognition -----
+  let rec = null, chunks = [], stream = null, meter = null, stopTimer = null, recog = null;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function startMeter(s) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser();
+      ctx.createMediaStreamSource(s).connect(an); an.fftSize = 256; const d = new Uint8Array(an.fftSize);
+      const tick = () => { an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128));
+        $("level").style.opacity = Math.min(1, m / 40).toFixed(2); meter = requestAnimationFrame(tick); };
+      tick(); return ctx;
+    } catch { return null; }
+  }
+  let meterCtx = null;
+  function stopAll() {
+    cancelAnimationFrame(meter); $("level").style.opacity = 0; clearTimeout(stopTimer);
+    meterCtx?.close?.(); meterCtx = null; stream?.getTracks().forEach(t => t.stop()); stream = null;
+  }
+
+  async function startRecording() {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    meterCtx = startMeter(stream); chunks = [];
+    const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+    rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = async () => {
+      stopAll(); const blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }); rec = null;
+      if (blob.size < 2000) { mode(""); status("I didn't catch that", "Tap and try again."); return; }
+      mode("thinking"); status("Listening back…");
+      try { const r = await api("/api/listen", undefined, blob); r.text ? send(r.text) : (mode(""), status("I didn't catch that", "Tap and try again.")); }
+      catch (e) { mode(""); status(e.message, "", true); }
+    };
+    rec.start(); mode("listening"); status("Listening… tap when you're done", "");
+    stopTimer = setTimeout(() => rec?.state === "recording" && rec.stop(), 60000);
+  }
+
+  function startBrowserRecognition() {
+    recog = new SR(); recog.lang = "en-US"; recog.interimResults = true; recog.continuous = false;
+    let finalText = "";
+    recog.onresult = e => { let t = ""; for (const r of e.results) t += r[0].transcript; finalText = t; $("hint").textContent = t; };
+    recog.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") return micBlocked();
+      if (e.error === "audio-capture") return micBlocked("nomic");
+      mode(""); status("I didn't catch that", "Tap and try again.");
+    };
+    recog.onend = () => { clearTimeout(stopTimer); recog = null; if ($("app").classList.contains("listening")) mode(""); if (finalText.trim()) send(finalText); };
+    recog.start(); mode("listening"); status("Listening…", "");
+    stopTimer = setTimeout(() => recog && recog.stop(), 15000);   // never sit on "Listening…" forever
+  }
+
+  // Asking for the mic. Tapping the mic always asks the browser first, so it shows its
+  // "Allow microphone?" prompt. Some windows can't ask (a page embedded without mic access, a
+  // preview, a local file); then we offer to open the page in its own tab, where it can ask.
+  const micAllowedHere = () => {
+    const pol = document.permissionsPolicy || document.featurePolicy;
+    try { return !pol || pol.allowsFeature("microphone"); } catch { return true; }
+  };
+  async function micPermission() {
+    try { return (await navigator.permissions.query({ name: "microphone" })).state; } catch { return "unknown"; }
+  }
+  function ownTabLink() {
+    if (!/^(https?|blob):/.test(location.protocol)) return "";
+    return token ? location.origin + location.pathname + "#t=" + token : location.href;
+  }
+  function offerOwnTab(title, hint) {
+    const href = ownTabLink();
+    status(title, href ? hint : "Open the page from its web address to talk, or type below.", true);
+    $("openTab").href = href; $("openTab").classList.toggle("on", !!href);
+  }
+  // Apps that show web pages inside themselves (the Claude app, Facebook, Instagram...) often give
+  // pages no mic at all, whatever the phone's settings say.
+  // A preview or sandboxed frame has the address "null" and no mic. A file opened from the phone
+  // also reads "null", but Chrome may still ask for the mic there, so it gets to try.
+  const lockedFrame = () => location.origin === "null" && !/^(file|content):$/.test(location.protocol);
+  const savedFile = () => /^(file|content):$/.test(location.protocol);
+  const inAppBrowser = () => /; wv\)|FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|GSA\//i.test(navigator.userAgent);
+  async function micBlocked(kind) {
+    mode(""); $("openTab").classList.remove("on");
+    if (inAppBrowser())
+      return offerOwnTab("This app's browser can't use the mic", "Open this page in Chrome or Safari, then tap the mic and choose Allow. Or type below.");
+    if (kind === "nomic") return status("No microphone found", "Plug in or turn on a mic, or type below.", true);
+    if (location.origin === "null" || !micAllowedHere())
+      return offerOwnTab("This window can't use the mic", "Open it in its own tab and tap Allow when your browser asks. Or type below.");
+    if (!window.isSecureContext) return status("Mic needs a secure link", "Open the https:// address, or type below.", true);
+    if (savedFile()) {
+      // Chrome on Android never lets a page opened from a saved file use the mic, and reports it as
+      // "denied", whatever the phone's settings say. Only pages from an https:// address can.
+      const online = document.documentElement.dataset.online || "";
+      status("Saved files can't use the mic", online ? "Chrome only allows the mic on web pages. Open the online version, or type below."
+                                                     : "Chrome only allows the mic on web pages (https://). Type below instead.", true);
+      if (online) { $("openTab").href = online; $("openTab").textContent = "Open the online version →"; $("openTab").classList.add("on"); }
+      return;
+    }
+    const state = await micPermission();
+    if (state === "denied")
+      return status("Microphone is turned off for this site", "Tap the lock or “aA” icon by the address, set Microphone to Allow, then reload. Or type below.", true);
+    status("Mic not allowed yet", "Tap the mic again and choose Allow when your browser asks. Or type below.", true);
+  }
+
+  async function askForMic() {           // shows the browser's prompt the first time
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach(t => t.stop());
+  }
+
+  // On a Claude artifact page the frame has no mic of its own; Claude's dictation provides it
+  // (Chrome and the desktop app). Elsewhere window.claude doesn't exist and this does nothing.
+  let dict = null, dictText = "", dictOn = false;
+  window.claude?.use?.("dictation").then(dd => {
+    if (!dd) return;
+    dict = dd;
+    dd.onPartial(({ text }) => { $("hint").textContent = (dictText + " " + text).trim(); });
+    dd.onFinal(({ text }) => { dictText = (dictText + " " + text).trim(); $("hint").textContent = dictText; });
+    dd.onState(({ state }) => {
+      dictOn = state === "listening";
+      if (dictOn) { mode("listening"); status("Listening… tap when you're done", dictText); return; }
+      mode("");
+      const said = dictText.trim(); dictText = "";
+      if (said) send(said); else status(M.idle, "");
+    });
+  }).catch(() => {});
+  function dictClick() {
+    if (dictOn) { dict.stop().catch(() => {}); return; }
+    dictText = ""; $("openTab").classList.remove("on");
+    status("Allow the microphone", "Your browser may ask once. Tap Allow.");
+    dict.start().catch(err => {
+      mode("");
+      if (/not_granted/.test(String(err && (err.code || err.message || err))))
+        status("Mic not allowed", "You said no to the mic for this page. Type below instead.", true);
+      else status("Tap the mic to try again", "Or type below.");
+    });
+  }
+
+  $("mic").onclick = async () => {
+    if (S.busy) return;
+    if (dict) return dictClick();            // must start straight from the tap
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (rec?.state === "recording") return rec.stop();
+    if (recog) return recog.stop();
+    $("openTab").classList.remove("on");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return lockedFrame() || savedFile() || !window.isSecureContext ? micBlocked()
+        : status("Voice isn't available in this browser", "Type your deal below instead.", true);
+    }
+    if (lockedFrame() || !micAllowedHere()) return micBlocked();     // files opened from the phone still get to try
+    try {
+      if (S.serverListening && window.MediaRecorder) await startRecording();     // asks as it starts
+      else if (SR) { status("Allow the microphone", "Your browser will ask. Tap Allow."); await askForMic(); startBrowserRecognition(); }
+      else status("Voice isn't available in this browser", "Type your deal below instead.", true);
+    } catch (e) { stopAll(); recog = null; micBlocked(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "nomic" : ""); }
+  };
+
+  setVoiceIcon(); applyMode();
+  api("/api/me").then(m => { $("store").textContent = m.store; S.serverListening = m.server_listening;
+    if (MODES[m.mode] && MODES[m.mode] !== M) { M = MODES[m.mode]; applyMode(); }
+    if (!m.server_listening && !SR) $("hint").textContent = "Type your deal below."; })
+    .catch(e => { status(e.message, "", true); $("mic").disabled = true; });
+})();
+</script>
+</body>
+</html>

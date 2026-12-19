@@ -12,7 +12,7 @@ os.environ["DEALAGENT_SESSION_SECRET"] = "test-secret"
 import pytest
 from fastapi.testclient import TestClient
 
-from dealagent import app as appmod, posts, session, store
+from dealagent import app as appmod, posts, products, session, store
 
 C = TestClient(appmod.app)
 KEY = {"Authorization": "Bearer test-key"}
@@ -167,7 +167,7 @@ def test_feature_photo_goes_to_bubble_but_never_to_claude(monkeypatch):
         seen["drafts"] = drafts
         return {"action": "publish", "asking": "", "say": "Done.", "posts": drafts}
 
-    async def fake_create(body):
+    async def fake_create(body, workflow=None):
         sent.append(body)
         return "id1"
 
@@ -181,3 +181,35 @@ def test_feature_photo_goes_to_bubble_but_never_to_claude(monkeypatch):
     # not a real photo: dropped, the post still goes
     assert posts.image("data:image/png;base64," + base64.b64encode(b"hello").decode()) == ""
     assert posts.image("https://example.com/x.jpg") == ""
+
+
+def brand_panel(brand_id="brand9"):
+    r = C.post("/api/session", json={"account_type": "brand", "brand_id": brand_id, "brand_name": "Blue Sky Farms",
+                                     "timezone": "America/Denver"}, headers=KEY)
+    assert r.status_code == 200
+    return {"Authorization": "Bearer " + r.json()["url"].split("#t=")[1]}
+
+
+def test_brand_session_features_products_through_their_own_workflow(monkeypatch):
+    monkeypatch.setattr(appmod.config, "GLOBAL_MONTHLY_USD", 10**6)
+    assert C.post("/api/session", json={"account_type": "brand", "store_id": "x"}, headers=KEY).status_code == 400
+    h = brand_panel()
+    assert C.get("/api/me", headers=h).json()["mode"] == "brand"
+    assert C.get("/api/me", headers=panel()).json()["mode"] == "store"
+    sent = []
+
+    async def fake_create(body, workflow=None):
+        sent.append((workflow, body))
+        return "p1"
+
+    monkeypatch.setattr(appmod.bubble, "create_post", fake_create)
+    r = C.post("/api/talk", json={"said": "Blue Dream 1g pod"}, headers=h).json()
+    assert r["action"] == "draft" and r["asking"] == "end_date" and r["posts"][0]["product_type"] == "Vapes"
+    d = dict(r["posts"][0], end_date=(today() + dt.timedelta(days=14)).isoformat(), price="$35", product_type="Candy")
+    pub = C.post("/api/publish", json={"posts": [d]}, headers=h).json()
+    assert pub["ok"] and pub["results"][0]["title"] == "Blue Dream 1g pod"
+    wf, body = sent[0]
+    assert wf == appmod.config.BUBBLE_WF_PRODUCT and body["brand"] == "brand9" and body["price"] == "$35"
+    assert body["product_type"] == "" and body["featured_until"].endswith("-07:00") and "store" not in body
+    # a store's draft shape doesn't pass as a product
+    assert products.clean({"title": "20% off"}, today())[1] == "it needs a product name"
