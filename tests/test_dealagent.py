@@ -145,3 +145,12 @@ def test_talk_asks_the_next_question_and_takes_history(monkeypatch):
     assert "action" in r, r
     assert r["action"] == "draft" and r["asking"] == "end_date" and r["posts"]
     assert len(seen["history"]) == 8 and all(len(t["say"]) <= 500 for t in seen["history"])
+
+
+def test_categories_are_picked_from_the_list_and_sent_as_text():
+    p = {"kind": "deal", "title": "$5 pre-rolls", "start_date": today().isoformat(), "end_date": today().isoformat(),
+         "categories": ["In-store deal", "Pre-rolls", "Edibles", 7]}
+    out, why = posts.clean(p, today())
+    assert why is None and out["categories"] == ["Pre-rolls", "In-store deal"]
+    body = posts.for_bubble(out, "s1", "America/Denver", "", "k")
+    assert body["categories"] == "Pre-rolls,In-store deal" and "category" not in body

@@ -45,7 +45,7 @@ You need two values from whoever runs the agent service:
 | `title` | text |
 | `description` | text |
 | `brand` | text |
-| `category` | text |
+| `categories` | text, **a list** (any of: Flower, Concentrates, Pre-rolls, In-store deal, Online deal, Raffles, Gift card) |
 | `discount` | text |
 | `starts_at` | date |
 | `ends_at` | date |
@@ -83,7 +83,7 @@ Go to **Backend workflows**, click **New API workflow**, and name it exactly **`
 | `title` | text |
 | `description` | text |
 | `brand` | text |
-| `category` | text |
+| `categories` | text (comma-separated, e.g. `Pre-rolls,In-store deal`) |
 | `discount` | text |
 | `starts_at` | date |
 | `ends_at` | date |
@@ -100,7 +100,7 @@ The dates arrive as ISO 8601 timestamps with the store's time zone offset (e.g. 
 
 **Actions:**
 
-1. **Create a new Post.** Set *Only when* to `Do a search for Posts (agent_key = agent_key):count is 0`. Set every field from the parameter with the same name. Also set:
+1. **Create a new Post.** Set *Only when* to `Do a search for Posts (agent_key = agent_key):count is 0`. Set every field from the parameter with the same name, except `categories`: set it to `categories:split by (,)`. Also set:
    - `status` = `needs_review is yes` → **Needs review**, otherwise **Live** (use `:formatted as` / conditional, or two create actions with opposite *Only when* conditions).
    - `source` = `voice agent`
    *(If Deal and Event are separate types, use two create actions: one for Deal with `Only when kind is "deal"`, and one for Event with `Only when kind is "event"`.)*

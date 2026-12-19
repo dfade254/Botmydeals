@@ -72,8 +72,8 @@
   .step { width: 100%; margin-top: 16px; padding: 14px 16px 16px; border-radius: var(--radius); background: var(--card);
           border: 1.5px solid var(--line-green); box-shadow: 0 0 24px rgba(40, 248, 96, .10); text-align: left; }
   .step.hide { display: none; }
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .steps div { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .steps div { font-size: 9.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--muted);
                padding-top: 7px; border-top: 3px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .steps .ok { color: var(--text); border-color: rgba(40, 248, 96, .45); }
   .steps .ok::before { content: "✓ "; color: var(--green); }
@@ -86,6 +86,8 @@
   .chip { background: transparent; color: var(--text); border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 12px;
           font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
   .chip:hover { border-color: var(--green); }
+  .chip.cat.on { background: var(--green-dark); border-color: var(--green); color: var(--green); }
+  .chip.cat.on::before { content: "✓ "; }
   .chip.go { background: var(--green); color: #031a09; border-color: var(--green); font-weight: 800; }
 
   /* agent speech + what was heard */
@@ -253,15 +255,21 @@
     return box;
   }
   // ----- the step card under the mic -----
-  const STEPS = [["deal", "Deal"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"]];
+  const STEPS = [["deal", "Deal"], ["categories", "Category"], ["description", "Details"], ["fine_print", "Fine print"], ["end_date", "Expires"]];
+  const CATS = ["Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card"];
+  function toggleCat(p, c) {
+    const on = (p.categories || []).includes(c);
+    p.categories = CATS.filter(v => v === c ? !on : (p.categories || []).includes(v)); render();
+  }
   function stepInfo(now, ev) {
     return {
       deal: ["What's the deal?", "Like “20% off all Stiiizy pods” or “Cookies pop-up Saturday 2 to 6.”", []],
+      categories: ["Add categories", "Tap every one that fits, or say them. Then tap Done.", []],
       description: [ev ? "What's happening at the event?" : "Describe it for shoppers",
         ev ? "Like “Meet the Cookies team, free merch while it lasts.”" : "Like “Every flavor, all strengths. Stock up for the weekend.”", ["Skip"]],
       fine_print: [ev ? "Anything shoppers should know?" : "Any fine print?",
         "Tap one, say your own, or say none.",
-        ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "In-store only", "None"]],
+        ev ? ["21+ with valid ID", "RSVP required", "None"] : ["While supplies last", "Limit 1 per customer", "Can't combine with other offers", "None"]],
       end_date: [ev ? "When does it end?" : "When does it expire?", "Say a day or a date, or tap one.",
         ["Today", "Sunday", "End of the month", "No end date"]],
       review: ["Look it over", "Check the card below and fix anything, then say “yes, post it” or tap Post.", ["Yes, post it"]],
@@ -270,13 +278,22 @@
   function renderStep() {
     const now = S.asking || (S.posts.length ? "review" : "deal");
     const ev = (S.posts[S.posts.length - 1] || {}).kind === "event";
-    const at = now === "review" ? 4 : STEPS.findIndex(x => x[0] === now);
+    const at = now === "review" ? STEPS.length : STEPS.findIndex(x => x[0] === now);
     $("steps").replaceChildren(...STEPS.map(([k, label], i) =>
       el("div", { className: i < at ? "ok" : i === at ? "cur" : "", textContent: k === "end_date" && ev ? "Ends" : label })));
     const [q, ex, chips] = stepInfo(now, ev);
-    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of 4` }), q);
+    $("stepq").replaceChildren(el("small", { textContent: now === "review" ? "Last step" : `Step ${at + 1} of ${STEPS.length}` }), q);
     $("stepex").textContent = ex;
-    $("chips").replaceChildren(...chips.map(c => {
+    const p = S.posts[S.posts.length - 1];
+    if (now === "categories" && p) {
+      $("chips").replaceChildren(...CATS.map(c => {
+        const b = el("button", { className: "chip cat" + ((p.categories || []).includes(c) ? " on" : ""), type: "button", textContent: c });
+        b.setAttribute("aria-pressed", (p.categories || []).includes(c));
+        b.onclick = () => toggleCat(p, c);
+        return b;
+      }), Object.assign(el("button", { className: "chip go", type: "button", textContent: "Done →" }),
+        { onclick: () => send("Done with categories.") }));
+    } else $("chips").replaceChildren(...chips.map(c => {
       const b = el("button", { className: "chip" + (c === "Yes, post it" ? " go" : ""), type: "button", textContent: c });
       b.onclick = () => send(c === "Skip" ? "none" : c);
       return b;
@@ -294,6 +311,9 @@
       const ask = idx === S.posts.length - 1 ? S.asking : "";
       const title = el("input", { className: "title", value: p.title || "", placeholder: "Headline" });
       title.addEventListener("input", () => { p.title = title.value; });
+      const cats = el("div", { className: "days" });
+      CATS.forEach(c => cats.append(Object.assign(el("button", { className: "day" + ((p.categories || []).includes(c) ? " on" : ""), textContent: c, type: "button" }),
+        { onclick: () => toggleCat(p, c) })));
       const days = el("div", { className: "days" });
       DAYS.forEach(d => {
         const b = el("button", { className: "day" + ((p.repeat_days || []).includes(d) ? " on" : ""), textContent: d, type: "button" });
@@ -305,6 +325,7 @@
         el("div", { className: "row" }, [badge, x]), title,
         el("div", { className: "grid" }, [
           field(p, "discount", p.kind === "event" ? "Offer (optional)" : "Offer"), field(p, "brand", "Brand"),
+          el("div", { className: "full" + (ask === "categories" ? " asking" : "") }, [el("label", { textContent: "Categories" }), cats]),
           field(p, "description", "Description", "area", "full", ask),
           field(p, "fine_print", "Fine print", "text", "full", ask),
           field(p, "start_date", "Starts", "date"), field(p, "end_date", p.kind === "event" ? "Ends" : "Expires", "date", "", ask),

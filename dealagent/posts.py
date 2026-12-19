@@ -9,8 +9,8 @@ import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 KINDS = ("deal", "event")
-CATEGORIES = ("", "flower", "pre-roll", "vape", "edible", "concentrate", "beverage", "tincture",
-              "topical", "accessory", "storewide", "other")
+# The categories shoppers filter by on DispoHype. A post can have several ("Flower" and "In-store deal").
+CATEGORIES = ("Flower", "Concentrates", "Pre-rolls", "In-store deal", "Online deal", "Raffles", "Gift card")
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MAX_POSTS = 6
 MAX_DAYS_AHEAD = 400
@@ -26,7 +26,8 @@ POST_SCHEMA = {
         "title": {"type": "string", "description": "Short headline shoppers see, e.g. '20% off all Stiiizy pods'"},
         "description": {"type": "string", "description": "One or two plain sentences; '' if the title says it all"},
         "brand": {"type": "string"},
-        "category": {"type": "string", "enum": list(CATEGORIES)},
+        "categories": {"type": "array", "items": {"type": "string", "enum": list(CATEGORIES)},
+                       "description": "Every category that fits; empty if none does"},
         "discount": {"type": "string", "description": "The offer in a few words: '20% off', '$25 eighths', 'BOGO 50%'; '' for most events"},
         "start_date": {"type": "string", "description": "YYYY-MM-DD"},
         "end_date": {"type": "string", "description": "YYYY-MM-DD, same as start_date for a one-day post"},
@@ -38,7 +39,7 @@ POST_SCHEMA = {
         "compliance_flags": {"type": "array", "items": {"type": "string"},
                              "description": "Plain-language problems with the wording; empty if none"},
     },
-    "required": ["kind", "title", "description", "brand", "category", "discount", "start_date", "end_date",
+    "required": ["kind", "title", "description", "brand", "categories", "discount", "start_date", "end_date",
                  "repeat_days", "start_time", "end_time", "fine_print", "compliance_flags"],
     "additionalProperties": False,
 }
@@ -47,7 +48,7 @@ REPLY_SCHEMA = {
     "type": "object",
     "properties": {
         "action": {"type": "string", "enum": ["draft", "publish", "cancel"]},
-        "asking": {"type": "string", "enum": ["", "deal", "description", "fine_print", "end_date"],
+        "asking": {"type": "string", "enum": ["", "deal", "categories", "description", "fine_print", "end_date"],
                    "description": "The detail your question in 'say' asks for; '' when you aren't asking for one"},
         "say": {"type": "string", "description": "What the agent says back: one to three short spoken sentences"},
         "posts": {"type": "array", "items": POST_SCHEMA},
@@ -87,7 +88,8 @@ def clean(p, today: dt.date) -> tuple[dict | None, str | None]:
         out[k] = re.sub(r"\s+", " ", v).strip()[:n] if isinstance(v, str) else ""
     if not out["title"]:
         return None, "it needs a title"
-    out["category"] = p.get("category") if p.get("category") in CATEGORIES else ""
+    cats = p.get("categories") or []
+    out["categories"] = [c for c in CATEGORIES if isinstance(cats, list) and c in cats]
     days = p.get("repeat_days") or []
     out["repeat_days"] = [d for d in DAYS if isinstance(days, list) and d in days]
     start, end = _date(p.get("start_date")), _date(p.get("end_date") or p.get("start_date"))
@@ -130,7 +132,7 @@ def for_bubble(post: dict, store_id: str, zone: str, transcript: str, post_key: 
         "title": post["title"],
         "description": post["description"],
         "brand": post["brand"],
-        "category": post["category"],
+        "categories": ",".join(post["categories"]),
         "discount": post["discount"],
         "starts_at": starts.isoformat(),
         "ends_at": ends.isoformat(),

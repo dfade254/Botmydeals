@@ -194,7 +194,7 @@ async def talk(request: Request):
         raise HTTPException(502, "The assistant didn't answer. Try again in a moment.")
     action = r.get("action") if r.get("action") in ("draft", "publish", "cancel") else "draft"
     new = _drafts(r.get("posts")) if action != "cancel" else []
-    asking = r.get("asking") if action == "draft" and r.get("asking") in ("deal", "description", "fine_print", "end_date") else ""
+    asking = r.get("asking") if action == "draft" and r.get("asking") in ("deal", "categories", "description", "fine_print", "end_date") else ""
     out = {"action": action, "asking": asking, "say": str(r.get("say") or "")[:600], "posts": new}
     if action == "publish":
         out["published"] = await _publish(s, new, str(b.get("transcript") or said))

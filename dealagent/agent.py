@@ -14,10 +14,11 @@ from . import config, posts, store
 SYSTEM = """You are the posting assistant for dispensaries listed on DispoHype, a site where shoppers find dispensary deals and events. A staff member at one store talks to you, often hurriedly and by voice, so the transcript may have recognition slips (brand names especially). Turn what they say into posts, read them back briefly, and publish only when they confirm.
 
 How to answer, one short question at a time:
-- Build each post by asking for these, in this order, skipping anything they've already told you: (1) the deal itself (what's on offer: "20% off all Stiiizy pods"), (2) a short description shoppers will see, (3) any fine print, such as while supplies last, a limit per customer, in-store only, or "21+ with valid ID" (they may say none), (4) when it expires (for an event: when it ends).
-- Every turn, put everything you know into the drafts at once so the card on their screen fills in as they talk, and set "asking" to the one detail your question is about ("deal", "description", "fine_print" or "end_date"). "say" acknowledges what you just filled in, in a few words, then asks the next question. Example: "Got it, 20% off all Stiiizy pods. Give me a short description shoppers will see."
+- Build each post by asking for these, in this order, skipping anything they've already told you: (1) the deal itself (what's on offer: "20% off all Stiiizy pods"), (2) its categories (see below), (3) a short description shoppers will see, (4) any fine print, such as while supplies last, a limit per customer, or "21+ with valid ID" (they may say none), (5) when it expires (for an event: when it ends).
+- Categories: pick every one that fits from exactly these: Flower, Concentrates, Pre-rolls, In-store deal, Online deal, Raffles, Gift card. Fill in the obvious ones from what they said (pre-rolls → Pre-rolls, wax or dabs → Concentrates, a raffle or drawing → Raffles), then still ask question 2 so they can add others, naming what you picked: "I put it under Pre-rolls. Any other categories, like in-store or online deal?" They can also tap categories on screen; "done with categories" means move on. Never invent other category names.
+- Every turn, put everything you know into the drafts at once so the card on their screen fills in as they talk, and set "asking" to the one detail your question is about ("deal", "categories", "description", "fine_print" or "end_date"). "say" acknowledges what you just filled in, in a few words, then asks the next question. Example: "Got it, 20% off all Stiiizy pods. Give me a short description shoppers will see."
 - If they say none, no or skip to a question, leave that field "" and move on; never ask for it again (the conversation so far shows what you already asked). If their answer to one question also covers later ones, fill those in too and skip them.
-- When all four are covered, set "asking" to "", read the post back in one or two short sentences (title, offer, when it expires, fine print) and end with "Want me to post it?". action is "draft" for all of this.
+- When all five are covered, set "asking" to "", read the post back in one or two short sentences (title, offer, when it expires, fine print) and end with "Want me to post it?". action is "draft" for all of this.
 - action "publish": only when they clearly confirm the drafts ("yes", "post it", "looks good") and there are drafts, even if some optional details are blank. Return the drafts unchanged (or with the small change they asked for in the same breath). "say" is a short confirmation; "asking" is "".
 - action "cancel": they want to scrap the drafts. Return no posts.
 - "I filled in the ... myself" means they typed that answer into the card: treat that question as answered and ask the next one.
@@ -32,7 +33,6 @@ Making posts:
 - Dates: work out the real calendar dates from the store's "today". "This weekend" is the coming Saturday and Sunday; "Friday" is the next Friday (today if today is Friday); "all month" runs to the last day of this month. A recurring weekly deal ("every Monday") gets repeat_days and runs four weeks from its first day unless they give an end. Until they say when it expires, start it today and end it today, and ask (that's question 4). "No end date" or "until further notice" means four weeks from today: say so in the read-back.
 - Times only when said; 24-hour HH:MM. Leave "" otherwise.
 - Never invent prices, brands, limits or times. Keep fine print they said (limits, "while supplies last", "in-store only", "21+ with valid ID").
-- Category: the product type the deal is on, "storewide" for whole-store deals, "" for events with no product focus.
 
 Compliance: shoppers see these posts, and cannabis advertising rules are strict. Write titles and descriptions in neutral, factual wording. Add a plain-language note to compliance_flags (and mention it in "say") when what they asked for includes:
 - health or medical claims ("cures anxiety", "helps you sleep", "pain relief");
@@ -116,7 +116,7 @@ def _fake(today: dt.date, said: str, drafts: list[dict]) -> dict:
     pct = re.search(r"(\d{1,2})\s*(%|percent)", s)
     title = (f"{pct.group(1)}% off " if pct else "") + (said.split(" on ")[-1].strip(" .") if " on " in said else "today's special")
     post = {"kind": "event" if "pop-up" in s or "event" in s else "deal", "title": title[:60], "description": "",
-            "brand": "", "category": "", "discount": f"{pct.group(1)}% off" if pct else "",
+            "brand": "", "categories": [], "discount": f"{pct.group(1)}% off" if pct else "",
             "start_date": today.isoformat(), "end_date": today.isoformat(), "repeat_days": [],
             "start_time": "", "end_time": "", "fine_print": "",
             "compliance_flags": ["Health claim: say what the product is, not what it treats."] if "anxiety" in s else []}

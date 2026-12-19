@@ -43,10 +43,17 @@
     const limit = s.match(/limit(?:ed to)?\s+(\w+)(?:\s+per\s+(customer|person))?/);
     if (limit) bits.push(`Limit ${limit[1]} per ${limit[2] || "customer"}`);
     if (/while supplies last/.test(s)) bits.push("While supplies last");
-    if (/in[- ]store only/.test(s)) bits.push("In-store only");
     if (/21\s*\+|21 and (over|up)/.test(s)) bits.push("21+ with valid ID");
     return bits.join(". ");
   }
+
+  // The DispoHype categories, and words that point to each.
+  const CATS = [["Flower", /\b(flower|eighths?|ounces?|oz|buds?|smalls|shake)\b/], ["Concentrates", /\b(concentrates?|wax|dabs?|shatter|rosin|resin|badder|budder|diamonds|live resin)\b/],
+    ["Pre-rolls", /\b(pre-?rolls?|joints?|blunts?)\b/], ["In-store deal", /\b(in[- ]?store|walk[- ]?ins?|at the counter)\b/],
+    ["Online deal", /\b(online|order ahead|pre-?order|website|app only|pickup orders?|delivery)\b/],
+    ["Raffles", /\b(raffles?|drawings?|sweepstakes|giveaways?|prize)\b/], ["Gift card", /\bgift ?cards?\b/]];
+  const catsIn = text => CATS.filter(([, re]) => re.test(text.toLowerCase())).map(([c]) => c);
+  const listing = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
   function flagsIn(text) {
     const s = text.toLowerCase(), f = [];
@@ -90,10 +97,9 @@
       kind: isEvent ? "event" : "deal",
       title: (offer && !isEvent ? `${offer} ${what}` : what).slice(0, 60),
       description: "", brand: thing && !isEvent && !GENERIC.test(first) ? titleCase(first) : "",
-      category: /edible|gumm/.test(s) ? "edible" : /flower|eighth|ounce/.test(s) ? "flower" : /pod|cart|vape/.test(s) ? "vape" : /pre-?roll/.test(s) ? "pre-roll" : "",
       discount: offer, start_date: iso(start), end_date: iso(end < start ? start : end), repeat_days: repeat,
       start_time: tm ? hh(tm[1], tm[2], tm[3] || tm[6]) : "", end_time: tm ? hh(tm[4], tm[5], tm[6]) : "",
-      fine_print: fine, compliance_flags: flagsIn(said),
+      categories: catsIn(said), fine_print: fine, compliance_flags: flagsIn(said),
     };
     return { post, told: { end: told, fine: !!fine } };
   }
@@ -104,9 +110,14 @@
 
   function nextQuestion(p) {
     const ev = p.kind === "event";
+    if (!conv.told.cats && !conv.skipped.categories) {
+      const has = p.categories || [];
+      return ["categories", has.length ? `I put it under ${listing(has)}. Any other categories? Tap them, or say them, then say done.`
+        : "What categories is it? Flower, concentrates, pre-rolls, in-store deal, online deal, raffles or gift card. Tap or say as many as fit."];
+    }
     if (!p.description && !conv.skipped.description) return ["description", ev ? "Tell me a bit about the event for shoppers." : "Give me a short description shoppers will see."];
     if (!p.fine_print && !conv.skipped.fine_print && !conv.told.fine)
-      return ["fine_print", ev ? "Anything shoppers should know, like 21 and up or RSVP? Say none if not." : "Any fine print? Like while supplies last, a limit per customer, or in-store only. Say none if there isn't any."];
+      return ["fine_print", ev ? "Anything shoppers should know, like 21 and up or RSVP? Say none if not." : "Any fine print? Like while supplies last, or a limit per customer. Say none if there isn't any."];
     if (!conv.told.end && p.end_date === p.start_date && !p.repeat_days.length) return ["end_date", ev ? "When does it end?" : "When does the deal expire?"];
     return ["", ""];
   }
@@ -123,7 +134,7 @@
 
   function talk(body) {
     const said = String(body.said || "").trim();
-    const posts = (body.posts || []).map(p => ({ ...p, compliance_flags: [...(p.compliance_flags || [])], repeat_days: [...(p.repeat_days || [])] }));
+    const posts = (body.posts || []).map(p => ({ ...p, compliance_flags: [...(p.compliance_flags || [])], repeat_days: [...(p.repeat_days || [])], categories: [...(p.categories || [])] }));
     const out = (say, asking = "") => { conv.asking = asking; return { action: "draft", asking, say, posts }; };
     if (!posts.length && conv.asking !== "deal") reset();
 
@@ -147,6 +158,7 @@
     // They typed the answer into the lit-up box themselves
     if (p && /^i filled in the .* myself\.?$/i.test(said)) {
       if (conv.asking === "end_date") conv.told.end = true;
+      if (conv.asking === "categories") conv.told.cats = true;
       if (conv.asking === "fine_print" && !p.fine_print) conv.skipped.fine_print = true;
       if (conv.asking === "description" && !p.description) conv.skipped.description = true;
       const [k, q] = nextQuestion(p);
@@ -157,6 +169,17 @@
     if (p && conv.asking && conv.asking !== "deal") {
       const skip = SKIP.test(said);
       const clean = said.replace(/^(um+|uh+|so|ok(ay)?|yeah|well)[,\s]+/i, "");
+      if (conv.asking === "categories") {
+        const found = catsIn(said);
+        if (/^(done|that'?s (it|all)|all set|next|no more|nope|none|no)\b/i.test(said) || /^done with categories/i.test(said)) {
+          conv.told.cats = true; const [k, q] = nextQuestion(p);
+          return out(`${p.categories.length ? `Categories: ${listing(p.categories)}.` : "No categories."} ${q || wrapUp(p)}`, k);
+        }
+        if (!found.length) return out("Sorry, pick from: flower, concentrates, pre-rolls, in-store deal, online deal, raffles or gift card. Or say done.", "categories");
+        p.categories = CATS.map(([c]) => c).filter(c => found.includes(c) || p.categories.includes(c));
+        conv.told.cats = true; const [k, q] = nextQuestion(p);
+        return out(`Got it: ${listing(p.categories)}. ${q || wrapUp(p)}`, k);
+      }
       if (conv.asking === "description") {
         if (skip) conv.skipped.description = true;
         else { p.description = sentence(clean.replace(/^(the )?description( is|:)?\s*/i, "").replace(/^(it'?s|it is)\s+/i, "")).slice(0, 400); addFlags(p, said); }
