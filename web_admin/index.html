@@ -352,6 +352,17 @@ function fresh() {
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
 if (!state || !Array.isArray(state.bots)) state = fresh();
 for (const b of state.bots) { if (b.rec === "all") b.rec = scriptLines(b); if (!Array.isArray(b.rec)) b.rec = []; delete b.recorded; }
+// Ready-made courses (courses/*.json in the repo), added once per browser as your own editable bots.
+const COURSES = [{ id: "hic-100", file: "courses/hic-100.json" }];
+for (const c of COURSES) {
+  const flag = `${KEY}-course-${c.id}`;
+  if (localStorage.getItem(flag) || state.bots.some(b => b.id === c.id)) continue;
+  fetch(c.file).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !TYPES[j.type] || state.bots.some(b => b.id === c.id)) return;
+    state.bots.push({ id: c.id, status: "draft", type: j.type, rec: [], portrait: "", bot: j.bot, st: { visits: 0, done: 0, scripted: 0, ai: 0, leads: 0 } });
+    localStorage.setItem(flag, "1"); save(); route(true);
+  }).catch(() => {});
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} cloudSync(); };
 
 // ---------- your bots in your Claude account (follows you to any browser) ----------
