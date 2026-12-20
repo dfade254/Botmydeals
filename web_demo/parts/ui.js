@@ -909,7 +909,10 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     if (!d || PREVIEW) return;                      // in the console's preview the console's Talk button listens
     const mic = $("mic"); mic.hidden = false;
     $("talkHint").hidden = false;
-    let heard = "", state = "idle", quiet = null;
+    let heard = "", state = "idle", quiet = null, noteT = null;
+    // Says under the box why the mic stopped or didn't start, then puts the usual hint back.
+    const micNote = msg => { const h = $("talkHint"), was = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
+      h.textContent = msg; clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, 7000); log("tool", msg); };
     const PAUSE_MS = 1300;              // this long without new words = you've finished
     const showText = partial => { $("text").value = (heard + (partial ? " " + partial : "")).trim(); };
     const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(() => d.stop().catch(() => {}), PAUSE_MS); };
@@ -922,6 +925,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       mic.setAttribute("aria-label", st === "listening" ? "Listening… press again to send" : st === "starting" ? "Starting the microphone…" : "Talk (Space)");
       if (st !== "idle") return;
       clearTimeout(quiet);
+      if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(`The mic stopped (${reason}). Tap ${bot.name} to try again.`);
       const t = heard.trim(); heard = ""; $("text").value = "";
       if (t) handle(t);
       else if (presenting && started) present();          // opened the mic but said nothing: carry on
@@ -934,7 +938,8 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       stopSpeaking(); busy++; if (abort) abort.abort(); thinking = false;   // talking over Maya stops her
       heard = "";
       d.start().catch(e => {
-        if (e?.code === "not_granted" || e?.code === "unavailable") { mic.hidden = true; $("talkHint").hidden = true; }
+        if (e?.code === "not_granted" || e?.code === "unavailable") { mic.hidden = true; $("talkHint").hidden = true; return; }
+        micNote(`The mic didn't start (${e?.code || e?.message || "unknown"}). Tap ${bot.name} to try again.`);
       });
     };
     mic.onclick = talk;
