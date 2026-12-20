@@ -108,9 +108,12 @@ export default async (req: Request, context: Context) => {
             // If Claude's safety checks decline an answer, the API finishes it on a fallback model.
             betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
           });
+          let first = true;
           for await (const ev of s) {
             if (ev.type === "content_block_delta" && ev.delta.type === "text_delta" && ev.delta.text) {
-              said = true; send({ type: "text", text: ev.delta.text });
+              // Text after a tool call starts a new sentence: keep a space between them.
+              const text = first && said && !/^\s/.test(ev.delta.text) ? " " + ev.delta.text : ev.delta.text;
+              first = false; said = true; send({ type: "text", text });
             }
           }
           const final: any = await s.finalMessage();

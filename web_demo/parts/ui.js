@@ -24,6 +24,17 @@ function log(role, text, turn) {
   if (role === "bot") { lastBotTurn = turn; lastBotSpan = s; } else lastBotTurn = null;
 }
 
+// ---------- saved transcripts (sites that offer them, e.g. Netlify) ------------
+// One id per session (a new one each time the visitor starts); the id begins with the time,
+// so the owner's list sorts by date. Only questions, answers and progress are sent.
+const SAVE = !!(SRV && !OWNER && !PREVIEW && SRV.features && SRV.features.transcripts);
+let sid = null;
+const newSid = () => (sid = Date.now().toString(36).padStart(9, "0") + "-" + Math.random().toString(36).slice(2, 10));
+function saveTurn(q, a, by, lesson) {
+  if (!SAVE || !sid || !a) return;
+  api(`/api/bots/${SRV.slug}/turn`, { method: "POST", body: { sid, q: q.slice(0, 500), a: a.slice(0, 2000), by, lesson } }).catch(() => {});
+}
+
 // ---------- analytics (this browser) --------------------------------------------
 const STATS_KEY = `${KEY}-stats`;
 let stats = {};
@@ -32,7 +43,7 @@ const st = () => (stats[type] ||= { sessions: 0, reached: [], offer: 0, clicks: 
 let sessReached = new Set(), sessOffer = false;
 function track(ev, v) {
   const s = st();
-  if (ev === "start") { s.sessions++; sessReached = new Set(); sessOffer = false; }
+  if (ev === "start") { newSid(); s.sessions++; sessReached = new Set(); sessOffer = false; }
   if (ev === "slide" && !sessReached.has(v)) { sessReached.add(v); s.reached[v] = (s.reached[v] || 0) + 1; }
   if (ev === "offer" && !sessOffer) { sessOffer = true; s.offer++; }
   if (ev === "click") s.clicks++;
@@ -42,7 +53,7 @@ function track(ev, v) {
   if (ev === "scripted") s.scripted = (s.scripted || 0) + 1;
   if (ev === "ai") s.ai = (s.ai || 0) + 1;
   try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {}
-  if (SRV && !OWNER) { try { navigator.sendBeacon(`/api/bots/${SRV.slug}/event`, new Blob([JSON.stringify({ ev, v: ev === "question" ? String(v).slice(0, 300) : v ?? null, type })], { type: "application/json" })); } catch {} }
+  if (SRV && !OWNER) { try { navigator.sendBeacon(`/api/bots/${SRV.slug}/event`, new Blob([JSON.stringify({ ev, v: ev === "question" ? String(v).slice(0, 300) : v ?? null, type, sid })], { type: "application/json" })); } catch {} }
   if (!$("hostDrawer").hidden) renderStats();
 }
 function renderStats() {
@@ -172,7 +183,7 @@ const ui = {
     track("slide", i);
   },
   lead(email, note = "") {
-    if (SRV) api(`/api/bots/${SRV.slug}/lead`, { method: "POST", body: { email, note: String(note).slice(0, 300) } }).catch(() => {}); $("emailLbl").textContent = "Email saved"; $("endMail").lastChild.textContent = "Notes on their way"; log("tool", `Email saved: ${email}`); track("lead"); },
+    if (SRV) api(`/api/bots/${SRV.slug}/lead`, { method: "POST", body: { email, note: String(note).slice(0, 300), sid } }).catch(() => {}); $("emailLbl").textContent = "Email saved"; $("endMail").lastChild.textContent = "Notes on their way"; log("tool", `Email saved: ${email}`); track("lead"); },
   done(i) {
     if (doneSet.has(i)) return;
     doneSet.add(i); saveDone(); renderLessons();
@@ -269,7 +280,8 @@ function resetView() {
   document.title = `${bot.title || bot.business} · ${bot.business}`;
   $("l3name").textContent = bot.name; $("hearLbl").textContent = `Tap to hear ${bot.name}`;
   $("copy").textContent = `© ${new Date().getFullYear()} ${bot.business}`;
-  $("disclose").textContent = `${bot.name} is an AI host, not a person.`;
+  $("disclose").textContent = `${bot.name} is an AI host, not a person.` + (SAVE ? " Conversations are saved for 90 days to improve this course." : "");
+  $("saveNote").hidden = !SAVE;
   $("talkHint").textContent = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
   $("text").placeholder = `Ask ${bot.name} anything…`;
   applyBrand();
@@ -319,8 +331,10 @@ async function handle(text, opts = {}) {
   thinking = true;
   const slideTurn = opts.slide !== undefined && opts.slide === curSlide ? opts.slide : null;
   if (slideTurn !== null) setReveal(-1);
-  const chain = []; let idx = 0;
+  const chain = []; let idx = 0, answer = "", by = "script";
+  const qLesson = type === "sales" ? null : curSlide;
   const sayS = s => {
+    answer += (answer ? " " : "") + s;
     const j = idx++;
     const item = slideTurn === null ? null : j - 1;      // line 0 is the title
     chain.push(say(s, slideTurn === null ? null : { slide: slideTurn, item }, my));
@@ -330,8 +344,8 @@ async function handle(text, opts = {}) {
     // pre-recorded); only other questions go to Claude.
     const script = opts.internal ? offlinePresent(opts) : scriptedReply(text);
     if (script !== null) { for (const s of sentences(script)) sayS(s); if (!opts.internal) track("scripted"); }
-    else if (sample) { track("ai"); await claudeReply(onScreen() + text, s => { if (my === busy) sayS(s); }); }
-    else for (const s of sentences(offlineReply(text))) sayS(s);
+    else if (sample) { by = "ai"; track("ai"); await claudeReply(onScreen() + text, s => { if (my === busy) sayS(s); }); }
+    else { by = "offline"; for (const s of sentences(offlineReply(text))) sayS(s); }
   } catch (e) {
     thinking = false;
     if (my !== busy || e?.name === "AbortError" || e?.code === "aborted") return false;
@@ -339,6 +353,7 @@ async function handle(text, opts = {}) {
     else chain.push(say(e?.code === "rate_limited" ? "Sorry, I'm a little busy right now. Could you ask again in a moment?" : "Sorry, I lost my train of thought. Could you say that again?", null, my));
   }
   if (my === busy) setStatus();
+  if (!opts.internal) saveTurn(text, answer, by, qLesson);
   await Promise.all(chain);
   thinking = false;
   if (my !== busy) return false;

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sessions · private</title>
+<style>
+:root{--bg:#0c1511;--s1:#111d17;--s2:#17261f;--line:#25392f;--ink:#edf5ef;--mut:#9db2a5;--acc:#f26a21;--ok:#4fd1a1;font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+select,input,button{font:inherit;color:var(--ink);background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0;min-height:calc(100dvh - 70px)}
+#list{border-right:1px solid var(--line);overflow:auto;max-height:calc(100dvh - 70px)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;background:var(--bg)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--s1)}tbody tr[aria-selected=true]{background:var(--s2)}
+.bar{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--s2);color:var(--mut)}.tag.ai{color:var(--acc)}.tag.done{color:var(--ok)}
+#detail{padding:22px;overflow:auto;max-height:calc(100dvh - 70px)}
+.q,.a{max-width:85%;padding:10px 14px;border-radius:14px;margin:6px 0;white-space:pre-wrap}
+.q{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:4px}.a{background:var(--s2);border-bottom-left-radius:4px}
+.meta{color:var(--mut);font-size:12px;margin:14px 0 2px}.mut{color:var(--mut)}
+#gate{max-width:420px;margin:12vh auto;padding:24px;background:var(--s1);border:1px solid var(--line);border-radius:18px}
+#gate input{width:100%;margin:10px 0}
+@media(max-width:800px){main{grid-template-columns:1fr}#list{border-right:0;max-height:none}#detail{border-top:1px solid var(--line);max-height:none}}
+</style>
+</head>
+<body>
+<section id="gate">
+  <h2 style="margin-top:0">Saved sessions</h2>
+  <p class="mut">Enter your private key (the <code>LEADS_KEY</code> you set in Netlify). It stays in this tab only.</p>
+  <form id="gateForm"><input id="key" type="password" autocomplete="current-password" placeholder="Private key" required><button class="pri" style="width:100%">Open</button></form>
+  <p id="gateMsg" class="mut" role="status"></p>
+</section>
+<div id="app" hidden>
+  <header>
+    <h1>Saved sessions <span class="mut" id="count"></span></h1>
+    <select id="course" aria-label="Course"></select>
+    <button id="reload">Refresh</button>
+    <button id="leads">Download emails</button>
+    <button id="lock">Lock</button>
+  </header>
+  <main>
+    <div id="list"><table><thead><tr><th>Started</th><th>Progress</th><th>Questions</th><th>Email</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <p id="empty" class="mut" style="padding:20px" hidden>No saved sessions yet. They appear here after a visitor asks a question or works through a lesson. Sessions are kept for 90 days.</p></div>
+    <div id="detail"><p class="mut">Pick a session to read the conversation.</p></div>
+  </main>
+</div>
+<script>
+const COURSES = /*COURSES*/[];
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+let key = sessionStorage.getItem("bb-key") || "", lessons = 0, lessonTitles = [];
+const when = t => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const get = path => fetch(path, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
+$("course").replaceChildren(...COURSES.map(c => { const o = el("option", "", c.title); o.value = c.slug; return o; }));
+const slug = () => $("course").value;
+
+async function open() {
+  const r = await get(`/api/bots/${slug()}/sessions`);
+  if (r.status === 403) { sessionStorage.removeItem("bb-key"); $("app").hidden = true; $("gate").hidden = false; $("gateMsg").textContent = "That key didn't work."; return; }
+  if (!r.ok) { $("gateMsg").textContent = "Couldn't load sessions. Try again in a moment."; return; }
+  sessionStorage.setItem("bb-key", key); $("gate").hidden = true; $("app").hidden = false;
+  const d = await r.json(); lessons = d.lessons;
+  lessonTitles = (COURSES.find(c => c.slug === slug()) || {}).lessons || [];
+  $("count").textContent = `· ${d.sessions.length}${d.sessions.length === 200 ? "+" : ""}`;
+  $("empty").hidden = !!d.sessions.length;
+  $("rows").replaceChildren(...d.sessions.map(s => {
+    const tr = el("tr"); tr.dataset.sid = s.sid;
+    const reached = Math.max(0, (s.maxLesson ?? -1) + 1), pct = lessons ? Math.round(reached / lessons * 100) : 0;
+    const prog = el("td"); const bar = el("span", "bar"); const fill = el("i"); fill.style.width = pct + "%"; bar.append(fill);
+    prog.append(bar, document.createTextNode(lessons ? `${reached}/${lessons}` : "—"));
+    const tags = el("td"); if (s.completed) tags.append(el("span", "tag done", "Finished")); if (s.clicks) tags.append(" ", el("span", "tag ai", "Clicked offer"));
+    tr.append(el("td", "", when(s.started)), prog, el("td", "", String(s.questions || 0)), el("td", "", s.email || "—"), tags);
+    tr.onclick = () => show(s.sid, tr);
+    return tr;
+  }));
+}
+async function show(sid, tr) {
+  document.querySelectorAll("tbody tr").forEach(x => x.setAttribute("aria-selected", x === tr));
+  const box = $("detail"); box.replaceChildren(el("p", "mut", "Loading…"));
+  const r = await get(`/api/bots/${slug()}/sessions/${sid}`); if (!r.ok) { box.replaceChildren(el("p", "mut", "Couldn't load this session.")); return; }
+  const d = await r.json(), m = d.meta || {};
+  const head = el("div"); head.append(el("h2", "", when(d.turns[0]?.at || parseInt(sid.slice(0, 9), 36))));
+  head.append(el("p", "mut", [`Reached lesson ${Math.max(0, (m.maxLesson ?? -1) + 1)} of ${lessons}`, m.completed ? "finished the course" : "", d.lead ? `left their email: ${d.lead.email}` : "", m.offer ? "saw the offer" : ""].filter(Boolean).join(" · ")));
+  box.replaceChildren(head);
+  if (!d.turns.length) box.append(el("p", "mut", "No questions in this session: they watched the lessons."));
+  for (const t of d.turns) {
+    const title = t.lesson != null ? `Lesson ${t.lesson + 1}${lessonTitles[t.lesson] ? ": " + lessonTitles[t.lesson] : ""}` : "";
+    box.append(el("p", "meta", [new Date(t.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), title].filter(Boolean).join(" · ")));
+    box.append(el("div", "q", t.q));
+    const a = el("div", "a", t.a); box.append(a);
+    box.append(el("span", "tag" + (t.by === "ai" ? " ai" : ""), t.by === "ai" ? "Answered by Claude" : t.by === "offline" ? "Fallback answer" : "From the script / FAQ"));
+  }
+}
+$("gateForm").onsubmit = e => { e.preventDefault(); key = $("key").value.trim(); open(); };
+$("reload").onclick = open; $("course").onchange = () => { $("detail").replaceChildren(el("p", "mut", "Pick a session to read the conversation.")); open(); };
+$("lock").onclick = () => { sessionStorage.removeItem("bb-key"); location.reload(); };
+$("leads").onclick = async () => {
+  const r = await get(`/api/bots/${slug()}/leads.csv`); if (!r.ok) return;
+  const a = el("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `emails-${slug()}.csv`; document.body.append(a); a.click(); a.remove();
+};
+if (key) open();
+</script>
+</body>
+</html>

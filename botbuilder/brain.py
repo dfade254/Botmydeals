@@ -130,10 +130,13 @@ async def answer(slug: str, b: dict, type_: str, messages: list[dict]) -> AsyncI
                     # fallback model in the same call instead of stopping.
                     betas=["server-side-fallback-2026-07-01"], fallbacks="default",
                 ) as stream:
+                    first = True
                     async for event in stream:
                         if event.type == "text" and event.text:
-                            said = True
-                            yield {"type": "text", "text": event.text}
+                            # Text after a tool call starts a new sentence: keep a space between them.
+                            text = " " + event.text if first and said and not event.text[:1].isspace() else event.text
+                            first, said = False, True
+                            yield {"type": "text", "text": text}
                     final = await stream.get_final_message()
                 break
             except ValueError:

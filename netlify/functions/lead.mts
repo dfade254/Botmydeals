@@ -3,6 +3,7 @@
 import { getStore } from "@netlify/blobs";
 import type { Config, Context } from "@netlify/functions";
 import BOTS from "./bots.generated.json" with { type: "json" };
+import { isOwner, okSid, store } from "../lib/sessions.mts";
 
 const EMAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
 const csv = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
@@ -12,8 +13,7 @@ export default async (req: Request, context: Context) => {
   if (!(slug in BOTS)) return new Response("Not found", { status: 404 });
   const leads = getStore("leads");
   if (req.method === "GET") {
-    const k = process.env.LEADS_KEY;
-    if (!k || req.headers.get("authorization") !== `Bearer ${k}`) return new Response("Forbidden", { status: 403 });
+    if (!isOwner(req)) return new Response("Forbidden", { status: 403 });
     const { blobs } = await leads.list({ prefix: `${slug}/` });
     const rows = await Promise.all(blobs.map(x => leads.get(x.key, { type: "json" })));
     const body = "email,note,at\n" + rows.filter(Boolean).map((r: any) => [r.email, r.note, new Date(r.at).toISOString()].map(csv).join(",")).join("\n");
@@ -25,6 +25,7 @@ export default async (req: Request, context: Context) => {
   if (!EMAIL.test(email)) return new Response("That email looks invalid.", { status: 400 });
   const at = Date.now();
   await leads.setJSON(`${slug}/${at}-${Math.random().toString(36).slice(2, 8)}`, { email, note: String(d.note || "").slice(0, 300), at });
+  if (okSid(d.sid)) await store().setJSON(`${slug}/${d.sid}/lead`, { email, at });   // shown with the session
   return Response.json({ ok: true });
 };
 
