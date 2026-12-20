@@ -59,8 +59,12 @@ def clean_lines(raw) -> list[str]:
     return out
 
 
+def is_quiz(s: dict) -> bool:
+    return bool(re.match(r"^\s*\[quiz\]", s["title"], flags=re.I))
+
+
 def slide_title(s: dict) -> str:
-    return re.sub(r"^\s*\[(cards|statement|points)\]\s*", "", s["title"], flags=re.I)
+    return re.sub(r"^\s*\[(cards|statement|points|quiz)\]\s*", "", s["title"], flags=re.I)
 
 
 def system_prompt(b: dict, type_: str) -> str:
@@ -72,7 +76,8 @@ def system_prompt(b: dict, type_: str) -> str:
     }[type_]
     facts = [f"About: {b['about']}", f"Offer: {b['offer']}"]
     facts += [f"Q: {x['q']}\nA: {x['a']}" for x in b["faq"]]
-    facts += [f"{unit.title()} {i}: {slide_title(s)}\n{s['body']}" for i, s in enumerate(b["steps"])] if type_ != "sales" else []
+    facts += [f"{unit.title()} {i}: {'quiz question (the right choice starts with *; never give it away before the learner answers on the page)' if is_quiz(s) else slide_title(s)}\n{s['body']}"
+              for i, s in enumerate(b["steps"])] if type_ != "sales" else []
     return f"""Your name is {b['name']}. {goal}
 
 How you speak:

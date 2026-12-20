@@ -106,18 +106,71 @@ function saveDone() { try { localStorage.setItem(DONE_KEY, JSON.stringify([...do
 let resumeAt = 0, curSlide = 0, picked = false, revealed = null;
 
 // ---------- slides -----------------------------------------------------------------
-function parseLayout(t) { const m = t.match(/^\s*\[(points|cards|statement)\]\s*/i); return m ? [m[1].toLowerCase(), t.slice(m[0].length)] : [null, t]; }
+function parseLayout(t) { const m = t.match(/^\s*\[(points|cards|statement|quiz)\]\s*/i); return m ? [m[1].toLowerCase(), t.slice(m[0].length)] : [null, t]; }
 function slideTitle(i) { return parseLayout(bot.steps[i].title)[1]; }
+// ---------- quiz -------------------------------------------------------------------
+// A "[quiz]" lesson's body is the question, then each choice as its own sentence, with "*"
+// before the right one: "What part absorbs water? Flowers. *Roots. Leaves." Answered on the
+// page by tap, voice or typing, with no AI call.
+const LETTERS = "ABCDEF";
+function quizOf(i) {
+  const s = bot.steps[i]; if (!s || parseLayout(s.title)[0] !== "quiz") return null;
+  const parts = sentences(s.body), q = parts.findIndex(x => x.endsWith("?"));
+  if (q < 0) return null;
+  const opts = parts.slice(q + 1).map(x => x.replace(/\.$/, "").trim()).filter(Boolean).slice(0, 6);
+  const ans = opts.findIndex(x => x.startsWith("*"));
+  if (opts.length < 2 || ans < 0 || opts.filter(x => x.startsWith("*")).length > 1) return null;
+  return { q: parts.slice(0, q + 1).join(" "), opts: opts.map(x => x.replace(/^\*\s*/, "")), ans };
+}
+let quizAns = new Map();                    // lesson -> was the answer right
+const quizTotal = () => bot.steps.filter((_, i) => quizOf(i)).length;
+const quizScore = () => [...quizAns.values()].filter(Boolean).length;
+const SAY_LETTER = { a: 0, ay: 0, eh: 0, hey: 0, b: 1, be: 1, bee: 1, c: 2, see: 2, sea: 2, she: 2, d: 3, dee: 3, e: 4, f: 5, ef: 5 };
+const norm = t => t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(the|a|an|its|it's|i think|answer|is|option|letter)\b/g, " ").replace(/\s+/g, " ").trim();
+// What the learner chose, from what they said or typed; -1 if it isn't an answer.
+function quizPick(Q, text) {
+  const raw = text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim(), w = raw.split(/\s+/);
+  const m = raw.match(/^(?:(?:i think |it'?s |the answer is |answer |option |letter )*)([a-f]|ay|eh|hey|be|bee|see|sea|she|dee|ef)$/);
+  if (m && SAY_LETTER[m[1]] !== undefined && SAY_LETTER[m[1]] < Q.opts.length) return SAY_LETTER[m[1]];
+  const t = norm(text); if (!t || w.length > 12) return -1;
+  const hits = Q.opts.map((o, j) => [j, norm(o)]).filter(([, o]) => o && (t.includes(o) || (t.length >= 3 && o.split(" ").includes(t))));
+  return hits.length === 1 ? hits[0][0] : -1;
+}
+function quizLines(i) {
+  const Q = quizOf(i);
+  return `${Q.q} ${Q.opts.map((o, j) => `Option ${LETTERS[j]}: ${o}.`).join(" ")} Tap or say your answer.`;
+}
+const PRAISE = ["That's right!", "Correct, nice work!", "Yes, exactly right!"];
+function answerQuiz(i, j, logged = false) {
+  const Q = quizOf(i); if (!Q || quizAns.has(i) || !started) return;
+  const right = j === Q.ans; quizAns.set(i, right);
+  $("slideCard").querySelectorAll(".opt").forEach((b, k) => { b.disabled = true; b.classList.toggle("right", k === Q.ans); b.classList.toggle("wrong", k === j && !right); });
+  const fb = right ? `${PRAISE[quizAns.size % PRAISE.length]} The answer is ${LETTERS[Q.ans]}, ${Q.opts[Q.ans]}.` : `Not quite. The answer is ${LETTERS[Q.ans]}, ${Q.opts[Q.ans]}.`;
+  if (!logged) log("me", `${LETTERS[j]}: ${Q.opts[j]}`);
+  saveTurn(`Quiz: ${Q.q} Picked ${LETTERS[j]}: ${Q.opts[j]}`, fb, "quiz", i);
+  handle("(quiz)", { internal: true, quiz: fb });
+}
 function renderSlide(i) {
   const s = bot.steps[i], n = bot.steps.length;
   let [lay, title] = parseLayout(s.title);
   const pts = sentences(s.body).map(x => x.replace(/\.$/, ""));
   lay ||= ["points", "cards", "statement", "points"][i % 4];
+  const Q = lay === "quiz" ? quizOf(i) : null;
+  if (lay === "quiz" && !Q) lay = "points";
   if (lay === "cards" && (pts.length < 2 || pts.length > 4)) lay = "points";
   if (lay === "statement" && !pts.length) lay = "points";
   const c = $("slideCard"); c.className = `slide lay-${lay}`; c.textContent = "";
   c.append(el("p", "kicker", `${Unit()} ${i + 1} of ${n}`), el("h2", "", title));
-  if (lay === "cards") {
+  if (Q) {
+    c.append(el("p", "big", Q.q));
+    const g = el("div", "opts"), done = quizAns.has(i);
+    Q.opts.forEach((o, j) => {
+      const b = el("button", "opt item"); b.type = "button"; b.append(el("span", "n", LETTERS[j]), el("span", "", o));
+      if (done) { b.disabled = true; b.classList.toggle("right", j === Q.ans); }
+      b.onclick = () => answerQuiz(i, j); g.append(b);
+    });
+    c.append(g);
+  } else if (lay === "cards") {
     const g = el("div", "cards");
     pts.forEach((p, j) => { const k = el("div", "card item"); k.append(el("span", "n", String(j + 1)), el("p", "", p)); g.append(k); });
     c.append(g);
@@ -273,6 +326,7 @@ function renderChips() {
 function resetView() {
   stopSpeaking(); if (abort) abort.abort();
   presenting = false; courseOn = false; presentTok++; clearTimeout(autoTimer); busy++; started = false;
+  quizAns = new Map();
   clearCaps();
   offerShown = false; offerUnlocked = false; offerPending = false; $("offer").hidden = true;
   history = []; step = -1; $("log").textContent = ""; $("logEmpty").hidden = false; lastBotTurn = null;
@@ -326,6 +380,8 @@ async function handle(text, opts = {}) {
     log("me", text);
     asked.add(text.toLowerCase()); renderChips();
     if (type === "webinar" && CONTINUE.test(text)) { presenting = true; updateControls(); return present(); }
+    { const Q = type === "course" && !quizAns.has(curSlide) ? quizOf(curSlide) : null, j = Q ? quizPick(Q, text) : -1;
+      if (j >= 0) { asked.delete(text.toLowerCase()); answerQuiz(curSlide, j, true); return true; } }
     track("question", text);
   }
   const my = ++busy;
@@ -367,7 +423,7 @@ async function handle(text, opts = {}) {
     await say(q, null, my);
     if (my !== busy) return false;
     scheduleNext(my, 4500);                 // time to answer before she moves on
-  } else if (type === "course" && !opts.last) scheduleCourse(my, opts.slide !== undefined ? opts.slide : curSlide);
+  } else if (type === "course" && !opts.last) scheduleCourse(my, opts.slide !== undefined ? opts.slide : curSlide, opts.quiz ? 2500 : 6000);
   else scheduleNext(my);
   return true;
 }
@@ -422,6 +478,7 @@ let courseOn = false;
 function scheduleCourse(my, k, wait = 6000) {
   clearTimeout(autoTimer);
   if (type !== "course" || !courseOn || !started || step >= bot.steps.length) return;
+  if (quizOf(k) && !quizAns.has(k)) return;                   // a quiz question waits for an answer
   autoTimer = setTimeout(function go() {
     if (my !== busy || !courseOn || !started) return;
     if (micOn || $("text").value.trim()) { autoTimer = setTimeout(go, 1000); return; }   // they're answering
@@ -456,7 +513,9 @@ async function present() {
   return ok;
 }
 function offlinePresent(o) {
-  if (o.last) { const T = Object.fromEntries(tools().map(x => [x.name, x])); if (T.show_checkout_link) T.show_checkout_link.execute({}); return type === "course" ? `That's everything. ${bot.offer} Any questions?` : `That's the end of the webinar. ${bot.offer} Any questions?`; }
+  if (o.quiz) return o.quiz;
+  if (o.last) { const T = Object.fromEntries(tools().map(x => [x.name, x])); if (T.show_checkout_link) T.show_checkout_link.execute({}); return type === "course" ? `That's everything.${quizAns.size ? ` You scored ${quizScore()} out of ${quizTotal()} on the quiz.` : ""} ${bot.offer} Any questions?` : `That's the end of the webinar. ${bot.offer} Any questions?`; }
+  if (quizOf(o.slide)) return quizLines(o.slide);
   if (o.play) return `${slideTitle(o.slide)}. ${bot.steps[o.slide].body}`;
   const s = bot.steps[o.slide];
   return `${slideTitle(o.slide)}. ${s.body}${type === "course" ? " Does that make sense? Ask me anything, or I'll keep going." : ""}`;

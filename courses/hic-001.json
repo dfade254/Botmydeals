@@ -1,0 +1,133 @@
+{
+ "type": "course",
+ "bot": {
+  "title": "HIC 001: Introduction to Cannabis",
+  "tagline": "Beginner level, no prerequisites. Learn what cannabis is, how it grows, its parts and what makes it unique, then test yourself with a short quiz.",
+  "cta": "Continue to HIC 100",
+  "name": "Maya",
+  "business": "Happy University",
+  "logo": "h",
+  "about": "Happy University, home of the Happy Institute of Cannabis, teaches HIC 001, Introduction to Cannabis: a beginner course with no prerequisites on what cannabis is, the parts of the plant, male and female plants, indica, sativa and hybrid, cannabinoids and terpenes, and the plant's life cycle, with a final quiz. The next course is HIC 100, Cannabis Industry Foundations.",
+  "offer": "Congratulations! You have completed your first course at Happy University and learned the basic fundamentals of the cannabis plant. Every expert starts with the basics, and your next step is HIC 100, Cannabis Industry Foundations. Stay curious. Stay educated. Stay happy.",
+  "includes": [
+   "What cannabis is",
+   "The six parts of the plant",
+   "Male and female plants",
+   "Indica, sativa and hybrid",
+   "Cannabinoids and terpenes",
+   "The life cycle",
+   "An eight-question final quiz"
+  ],
+  "faq": [
+   {
+    "q": "How long is this course?",
+    "a": "It's a short beginner course: nine quick lessons and an eight-question quiz. Most people finish in about fifteen to twenty minutes."
+   },
+   {
+    "q": "Do I need any experience?",
+    "a": "No. HIC 001 is for complete beginners, and there are no prerequisites."
+   },
+   {
+    "q": "What are trichomes?",
+    "a": "Tiny resin-producing structures on the plant. They're what make cannabis flowers look frosty, like they're covered in little crystals."
+   },
+   {
+    "q": "What is the difference between THC and CBD?",
+    "a": "THC is the primary compound responsible for intoxication. CBD is a compound that does not typically cause intoxication."
+   },
+   {
+    "q": "Is indica or sativa stronger?",
+    "a": "Neither label tells you that. Most modern varieties have mixed genetics, and these categories don't guarantee how cannabis will affect someone."
+   },
+   {
+    "q": "What are terpenes?",
+    "a": "Compounds that give cannabis its smell, like lemon, pine, berries or even diesel. They're found throughout nature, not just in cannabis."
+   },
+   {
+    "q": "What comes after this course?",
+    "a": "HIC 100, Cannabis Industry Foundations, which goes deeper into the plant, cultivation, testing, retail, regulation and safety."
+   }
+  ],
+  "steps": [
+   {
+    "title": "[statement] Welcome to Happy University",
+    "body": "Before you can understand cannabis, you must first understand the plant. In this course, you will learn what cannabis is, how it grows, its different parts and what makes it unique. At the end there's a short quiz, so you can see what you've learned."
+   },
+   {
+    "title": "What is cannabis?",
+    "body": "Cannabis is a naturally occurring flowering plant that has existed for thousands of years. Throughout history, humans have used cannabis for fiber, food, medicine and recreational purposes. Like most plants, cannabis needs light, water, nutrients and air to survive. Fun fact: cannabis and hops, the plant commonly used in beer, belong to the same plant family."
+   },
+   {
+    "title": "[points] The parts of the plant",
+    "body": "The cannabis plant has six important parts. Roots absorb water and nutrients. The stem supports the plant. Branches support the leaves and flowers. Leaves absorb light and help produce energy."
+   },
+   {
+    "title": "[cards] Flowers and trichomes",
+    "body": "Flowers are commonly referred to as buds. Trichomes are tiny resin-producing structures that give cannabis flowers their frosty appearance. Fun fact: what looks like tiny crystals on cannabis flowers are actually trichomes."
+   },
+   {
+    "title": "Male and female plants",
+    "body": "Cannabis plants can develop male or female reproductive structures. Male plants produce pollen. Female plants produce flowers and can develop seeds when pollinated. Some cannabis plants can develop both male and female reproductive structures."
+   },
+   {
+    "title": "Indica, sativa and hybrid",
+    "body": "Cannabis is commonly described using three categories. Indica is traditionally associated with shorter plants and broader leaves. Sativa is traditionally associated with taller plants and narrower leaves. Hybrid is a combination of different cannabis genetic lineages. Most modern cannabis varieties contain mixed genetics. These categories do not guarantee how cannabis will affect someone."
+   },
+   {
+    "title": "[statement] Cannabinoids: THC and CBD",
+    "body": "Cannabis naturally produces compounds called cannabinoids and terpenes. THC is the primary compound responsible for intoxication. CBD is a compound that does not typically cause intoxication."
+   },
+   {
+    "title": "Terpenes: the smell of cannabis",
+    "body": "Terpenes contribute to the smell of cannabis. Different cannabis varieties can have aromas similar to lemons, pine trees, berries, flowers or even diesel fuel. Fun fact: terpenes are not exclusive to cannabis. They are found throughout nature."
+   },
+   {
+    "title": "The cannabis life cycle",
+    "body": "The cannabis plant goes through four basic stages of growth. Germination: the seed begins to sprout. Seedling: the young plant develops leaves. Vegetative: the plant grows larger and develops branches. Flowering: the plant develops reproductive structures. Each stage is part of the plant's natural life cycle."
+   },
+   {
+    "title": "[statement] Final quiz",
+    "body": "Let's see what you remember. There are eight questions. Tap an answer, or just say the letter."
+   },
+   {
+    "title": "[quiz] Question 1 of 8",
+    "body": "What type of plant is cannabis? *Flowering plant. Mushroom. Cactus."
+   },
+   {
+    "title": "[quiz] Question 2 of 8",
+    "body": "What part of the plant absorbs water and nutrients? Flowers. *Roots. Leaves."
+   },
+   {
+    "title": "[quiz] Question 3 of 8",
+    "body": "What gives cannabis flowers their frosty appearance? Seeds. Pollen. *Trichomes."
+   },
+   {
+    "title": "[quiz] Question 4 of 8",
+    "body": "Which cannabis plants produce pollen? *Male. Female. Neither."
+   },
+   {
+    "title": "[quiz] Question 5 of 8",
+    "body": "What is a cannabis flower commonly called? Root. *Bud. Stem."
+   },
+   {
+    "title": "[quiz] Question 6 of 8",
+    "body": "What is the primary intoxicating compound in cannabis? CBD. *THC. Water."
+   },
+   {
+    "title": "[quiz] Question 7 of 8",
+    "body": "What compounds contribute to the smell of cannabis? *Terpenes. Proteins. Vitamins."
+   },
+   {
+    "title": "[quiz] Question 8 of 8",
+    "body": "What is the first stage of growth from a seed? Flowering. Vegetative. *Germination."
+   }
+  ],
+  "checkout": "",
+  "booking": "",
+  "guarantee": "",
+  "testimonials": [],
+  "theme": "forest",
+  "accent": "#f26a21",
+  "avatar": "maya"
+ }
+}

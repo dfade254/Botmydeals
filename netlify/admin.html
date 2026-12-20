@@ -94,7 +94,7 @@ async function show(sid, tr) {
     box.append(el("p", "meta", [new Date(t.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), title].filter(Boolean).join(" · ")));
     box.append(el("div", "q", t.q));
     const a = el("div", "a", t.a); box.append(a);
-    box.append(el("span", "tag" + (t.by === "ai" ? " ai" : ""), t.by === "ai" ? "Answered by Claude" : t.by === "offline" ? "Fallback answer" : "From the script / FAQ"));
+    box.append(el("span", "tag" + (t.by === "ai" ? " ai" : ""), t.by === "ai" ? "Answered by Claude" : t.by === "offline" ? "Fallback answer" : t.by === "quiz" ? "Quiz answer" : "From the script / FAQ"));
   }
 }
 $("gateForm").onsubmit = e => { e.preventDefault(); key = $("key").value.trim(); open(); };

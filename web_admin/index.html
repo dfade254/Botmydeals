@@ -353,7 +353,7 @@ try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
 if (!state || !Array.isArray(state.bots)) state = fresh();
 for (const b of state.bots) { if (b.rec === "all") b.rec = scriptLines(b); if (!Array.isArray(b.rec)) b.rec = []; delete b.recorded; }
 // Ready-made courses (courses/*.json in the repo), added once per browser as your own editable bots.
-const COURSES = [{ id: "hic-100", file: "courses/hic-100.json" }];
+const COURSES = [{ id: "hic-100", file: "courses/hic-100.json" }, { id: "hic-001", file: "courses/hic-001.json" }];
 for (const c of COURSES) {
   const flag = `${KEY}-course-${c.id}`;
   if (localStorage.getItem(flag) || state.bots.some(b => b.id === c.id)) continue;
@@ -513,7 +513,7 @@ $("newBot1").onclick = e => { e.preventDefault(); newBot(); }; $("newBot2").oncl
 function scriptLines(b) {
   const o = b.bot, L = [], u = b.type === "course" ? "lesson" : "slide";
   L.push(`Hi, I'm ${o.name} from ${o.business}.`);
-  if (b.type !== "sales") (o.steps || []).forEach((s, i) => { const t = String(s.title).replace(/^\s*\[(points|cards|statement)\]\s*/i, ""); if (t || s.body) { L.push(t); L.push(...String(s.body).split(/(?<=[.!?])\s+/).filter(Boolean)); if (i < o.steps.length - 1) L.push(`Does that make sense? Ready for the next ${u}?`); } });
+  if (b.type !== "sales") (o.steps || []).forEach((s, i) => { const t = String(s.title).replace(/^\s*\[(points|cards|statement|quiz)\]\s*/i, ""); if (t || s.body) { L.push(t); L.push(...String(s.body).split(/(?<=[.!?])\s+/).filter(Boolean)); if (i < o.steps.length - 1) L.push(`Does that make sense? Ready for the next ${u}?`); } });
   if (b.type === "webinar") L.push(`That's the end of the presentation. ${o.offer}`.trim());
   if (b.type === "course") L.push(`You've finished every lesson. ${o.offer}`.trim());
   (o.faq || []).forEach(f => f.a && L.push(f.a));
@@ -572,11 +572,11 @@ function renderStep() {
       h += listEditor("includes", "What's included", o.includes || [], "Add an item");
     } else {
       h += `<p class="hint" style="margin:-6px 0 14px">She reads each ${b.type === "course" ? "lesson" : "slide"} from this script, so it never calls Claude. Short sentences sound best.</p>`;
-      h += (o.steps || []).map((st, i) => { const [lay, t] = (st.title.match(/^\s*\[(points|cards|statement)\]\s*/i) ? [st.title.match(/^\s*\[(\w+)\]/)[1].toLowerCase(), st.title.replace(/^\s*\[\w+\]\s*/, "")] : ["", st.title]);
+      h += (o.steps || []).map((st, i) => { const [lay, t] = (st.title.match(/^\s*\[(points|cards|statement|quiz)\]\s*/i) ? [st.title.match(/^\s*\[(\w+)\]/)[1].toLowerCase(), st.title.replace(/^\s*\[\w+\]\s*/, "")] : ["", st.title]);
         return `<div class="item"><div class="top"><b>${b.type === "course" ? "Lesson" : "Slide"} ${i + 1}</b>
-        <select data-lay="${i}" aria-label="Layout" style="width:auto">${[["", "Auto layout"], ["points", "Bullet points"], ["cards", "Cards"], ["statement", "Big statement"]].map(([v, l]) => `<option value="${v}" ${v === lay ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <select data-lay="${i}" aria-label="Layout" style="width:auto">${[["", "Auto layout"], ["points", "Bullet points"], ["cards", "Cards"], ["statement", "Big statement"], ["quiz", "Quiz question"]].map(([v, l]) => `<option value="${v}" ${v === lay ? "selected" : ""}>${l}</option>`).join("")}</select>
         <button class="btn sm ic" data-mv="${i},-1" aria-label="Move up" ${i ? "" : "disabled"}>↑</button><button class="btn sm ic" data-mv="${i},1" aria-label="Move down" ${i < o.steps.length - 1 ? "" : "disabled"}>↓</button><button class="btn sm ic" data-rm="steps,${i}" aria-label="Remove">✕</button></div>
-        <input data-st="${i},title" value="${esc(t)}" placeholder="Title" aria-label="Title" style="margin-bottom:8px"><textarea data-st="${i},body" placeholder="What she says" aria-label="Script">${esc(st.body)}</textarea></div>`; }).join("");
+        <input data-st="${i},title" value="${esc(t)}" placeholder="Title" aria-label="Title" style="margin-bottom:8px"><textarea data-st="${i},body" placeholder="${lay === "quiz" ? "The question? Then each choice, ending with a full stop. Put * before the right one." : "What she says"}" aria-label="Script">${esc(st.body)}</textarea>${lay === "quiz" ? `<p class="hint" style="margin:6px 0 0">Example: <i>What part absorbs water? Flowers. *Roots. Leaves.</i> Learners tap or say their answer, and she tells them if they got it.</p>` : ""}</div>`; }).join("");
       h += `<button class="btn" data-add="steps">+ Add ${b.type === "course" ? "lesson" : "slide"}</button>`;
     }
   }
@@ -638,7 +638,7 @@ function wireStep() {
   };
   F.onchange = e => {
     const t = e.target;
-    if (t.dataset.lay) { snapshot(); const st = o.steps[t.dataset.lay]; st.title = (t.value ? `[${t.value}] ` : "") + st.title.replace(/^\s*\[\w+\]\s*/, ""); edited(false); }
+    if (t.dataset.lay) { snapshot(); const st = o.steps[t.dataset.lay]; st.title = (t.value ? `[${t.value}] ` : "") + st.title.replace(/^\s*\[\w+\]\s*/, ""); edited(false); renderStep(); }
     if (t.id === "f-photo" && t.files[0]) {
       if (!$("f-consent").checked) { toast("Tick the permission box first"); t.value = ""; return; }
       const f = t.files[0], r = new FileReader(); r.onload = () => { $("f-thumb").src = r.result; $("f-thumb").hidden = false; }; r.readAsDataURL(f);

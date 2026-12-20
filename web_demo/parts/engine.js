@@ -362,7 +362,7 @@ function systemText() {
     course: `You are the teaching assistant for ${b.business}'s course. The page teaches each lesson from a fixed script and moves on when the learner says they understood; your job is only to answer the learner's questions about the lesson on screen, clearly, in one to three short sentences, and then stop. Use show_slide only if the learner asks to see another lesson. If they want to buy, use show_checkout_link.`,
     webinar: `You are the live host of ${b.business}'s webinar. The page presents the slides from a fixed script; your job is only to answer the visitor's questions, in one or two spoken sentences, and then stop: the page carries on with the next slide by itself. Each visitor turn starts with a note in brackets saying which slide is on screen. Use show_slide only if the visitor asks to see a particular slide again. If they want to buy, use show_checkout_link.` }[type];
   const facts = [`About: ${b.about}`, `Offer: ${b.offer}`, ...b.faq.map(x => `Q: ${x.q}\nA: ${x.a}`),
-    ...b.steps.map((s, i) => `${type === "course" ? "Lesson" : "Slide"} ${i}: ${slideTitle(i)}\n${s.body}`)];
+    ...b.steps.map((s, i) => `${type === "course" ? "Lesson" : "Slide"} ${i}: ${quizOf(i) ? "quiz question (the right choice starts with *; never give it away before the learner answers on the page)" : slideTitle(i)}\n${s.body}`)];
   return `Your name is ${b.name}. ${goal}
 
 How you speak:

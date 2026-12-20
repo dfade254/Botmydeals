@@ -156,6 +156,15 @@ body.fmt-sales .salesPanel{display:block}
 .card .n{display:grid;place-items:center;width:clamp(28px,3.6cqi,42px);height:clamp(28px,3.6cqi,42px);border-radius:50%;background:var(--accent);color:var(--accent-ink);font:700 clamp(13px,1.6cqi,18px) var(--body);margin-bottom:clamp(8px,1.4cqi,16px)}
 .big{position:relative;font:500 clamp(22px,4.4cqi,48px)/1.2 var(--display);max-width:20em;margin-bottom:clamp(14px,2.6cqi,30px);padding-left:clamp(16px,2.4cqi,28px);border-left:4px solid var(--accent)}
 .lay-statement ul li{font-size:clamp(14px,2cqi,22px);color:var(--paper-mut)}
+.lay-quiz .big{font-size:clamp(20px,3.6cqi,40px)}
+.opts{position:relative;display:grid;gap:clamp(8px,1.4cqi,14px);max-width:40em}
+.opt{display:flex;align-items:center;gap:clamp(10px,1.6cqi,16px);width:100%;text-align:left;background:#fff;color:var(--paper-ink);border:2px solid transparent;border-radius:clamp(10px,1.4cqi,16px);padding:clamp(8px,1.4cqi,14px) clamp(12px,1.8cqi,18px);font:500 clamp(14px,2.2cqi,22px)/1.3 var(--body);box-shadow:0 8px 24px -14px rgba(20,24,34,.3);cursor:pointer;transition:border-color .2s,transform .2s}
+.opt:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.opt .n{flex:none;display:grid;place-items:center;width:clamp(26px,3.2cqi,36px);height:clamp(26px,3.2cqi,36px);border-radius:50%;background:var(--accent);color:var(--accent-ink);font:700 clamp(12px,1.5cqi,16px) var(--body)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:#1f9d55;background:#eafaf1}.opt.right .n{background:#1f9d55;color:#fff}
+.opt.wrong{border-color:#d64545;background:#fdeeee}.opt.wrong .n{background:#d64545;color:#fff}
 .slide .foot{position:absolute;left:clamp(24px,5%,64px);bottom:clamp(12px,2.6%,26px);display:flex;align-items:center;gap:8px;font:600 clamp(10px,1.2cqi,13px) var(--body);color:var(--paper-mut)}
 .slide .foot .logo{width:20px;height:20px;border-radius:6px;font-size:10px}
 .item{transition:opacity .45s var(--ease),transform .45s var(--ease),color .3s}
