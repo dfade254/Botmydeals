@@ -836,6 +836,16 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hostDr
 document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { type = b.dataset.type; persist(); ended = false; resetView(); renderStats(); renderRecInfo(); });
 $("accent").oninput = () => { bot.accent = $("accent").value; persist(); applyBrand(); };
 $("scheme").replaceChildren(...SCHEMES.map(x => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; return o; }));
+// Voice: one of Claude's voices, or the browser's own (free, and different on every device).
+function renderVoicePick() {
+  if (!tts || SRV) return;
+  const sel = $("voicePick"), cur = CLAUDE_VOICES.includes(bot.voice) || bot.voice === "browser" ? bot.voice : claudeVoice();
+  sel.replaceChildren(...[...CLAUDE_VOICES.map(v => [v, `Claude voice: ${v[0].toUpperCase() + v.slice(1)}`]), ["browser", "This device's voice"]]
+    .map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+  sel.value = cur; $("voiceBox").hidden = false;
+  sel.onchange = () => { bot.voice = sel.value; persist(); };
+}
+$("voiceTest").onclick = () => { stopSpeaking(); speak(`Hi, I'm ${bot.name}. Welcome to ${bot.business}. Let's get started with your first lesson.`); };
 $("scheme").onchange = () => { bot.theme = $("scheme").value; bot.accent = ""; persist(); applyBrand(); renderSlide(curSlide); };
 $("logoTxt").oninput = () => { bot.logo = $("logoTxt").value.trim().slice(0, 2); persist(); applyBrand(); renderSlide(curSlide); };
 function renderRecInfo() {
@@ -890,6 +900,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
         if (reason && VOICE_ERR[reason]) { voiceNote = VOICE_ERR[reason]; setStatus(); }
       }
     });
+    renderVoicePick();
     if (t.soundButton) t.soundButton($("soundSlot")).then(drawn => { platformSound = drawn; setStatus(); }).catch(() => {});
     if (t.onSound) t.onSound(({ drawn, on }) => { platformSound = drawn; soundOn = on; if (on) voiceNote = ""; setStatus(); });
     setStatus();

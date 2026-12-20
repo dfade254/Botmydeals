@@ -299,9 +299,12 @@ async function serverTTS(text) {
     return URL.createObjectURL(await r.blob());
   } catch { return null; }
 }
+// Claude's voice for this host: the owner's pick (host tools → Voice), else one that fits the host.
+const CLAUDE_VOICES = ["buttery", "airy", "glassy", "rounded"];
+const claudeVoice = () => CLAUDE_VOICES.includes(bot.voice) ? bot.voice : A.voice === "male" ? "buttery" : "airy";
 async function speakLive(l, text) {
-  if (tts) {
-    try { await tts.add([{ text, id: l.id, voice: A.voice === "male" ? "buttery" : "airy" }]); voiceNote = ""; setStatus(); return; }
+  if (tts && bot.voice !== "browser") {
+    try { await tts.add([{ text, id: l.id, voice: claudeVoice(), language: "en" }]); voiceNote = ""; setStatus(); return; }
     catch (e) {
       const code = e && e.code;
       const soundOff = platformSound && !soundOn;
@@ -326,7 +329,9 @@ function browserVoice() {
   const all = (synth.getVoices && synth.getVoices()) || [], en = all.filter(v => /^en([-_]|$)/i.test(v.lang));
   const want = A.voice === "male" ? MALE_VOICE : FEMALE_VOICE, here = (navigator.language || "en-US").toLowerCase();
   const fit = en.filter(v => want.test(v.name) && !(A.voice === "male" ? FEMALE_VOICE : MALE_VOICE).test(v.name.replace(/\bfemale\b/i, "")) );
-  return fit.find(v => v.lang.replace("_", "-").toLowerCase() === here && v.localService) || fit.find(v => v.lang.replace("_", "-").toLowerCase() === here) || fit[0] || null;
+  // American English first, then the visitor's own English, then any.
+  const us = v => /^en[-_]us$/i.test(v.lang), mine = v => v.lang.replace("_", "-").toLowerCase() === here;
+  return fit.find(v => us(v) && v.localService) || fit.find(us) || fit.find(mine) || fit[0] || null;
 }
 async function speakLocal(l, g) {
   const text = l.text;

@@ -525,6 +525,10 @@ dialog textarea{min-height:90px;resize:vertical}
   <div class="field"><label for="scheme">Colour scheme</label><select id="scheme"></select></div>
   <div class="field"><label for="accent">Accent colour</label><input type="color" id="accent" value="#7c8cff"></div>
   <div class="field"><label for="logoTxt">Logo letters</label><input type="text" id="logoTxt" maxlength="2"></div>
+  <div id="voiceBox" hidden>
+    <div class="field"><label for="voicePick">Voice</label><select id="voicePick"></select></div>
+    <button class="btn" id="voiceTest" style="width:100%">Play a sample</button>
+  </div>
   <h4>Analytics <small id="statsScope">· this browser only</small></h4>
   <div id="statsBox"></div>
   <button class="btn quiet" id="statsReset" style="margin-top:8px">Reset analytics</button>
@@ -881,9 +885,12 @@ async function serverTTS(text) {
     return URL.createObjectURL(await r.blob());
   } catch { return null; }
 }
+// Claude's voice for this host: the owner's pick (host tools → Voice), else one that fits the host.
+const CLAUDE_VOICES = ["buttery", "airy", "glassy", "rounded"];
+const claudeVoice = () => CLAUDE_VOICES.includes(bot.voice) ? bot.voice : A.voice === "male" ? "buttery" : "airy";
 async function speakLive(l, text) {
-  if (tts) {
-    try { await tts.add([{ text, id: l.id, voice: A.voice === "male" ? "buttery" : "airy" }]); voiceNote = ""; setStatus(); return; }
+  if (tts && bot.voice !== "browser") {
+    try { await tts.add([{ text, id: l.id, voice: claudeVoice(), language: "en" }]); voiceNote = ""; setStatus(); return; }
     catch (e) {
       const code = e && e.code;
       const soundOff = platformSound && !soundOn;
@@ -908,7 +915,9 @@ function browserVoice() {
   const all = (synth.getVoices && synth.getVoices()) || [], en = all.filter(v => /^en([-_]|$)/i.test(v.lang));
   const want = A.voice === "male" ? MALE_VOICE : FEMALE_VOICE, here = (navigator.language || "en-US").toLowerCase();
   const fit = en.filter(v => want.test(v.name) && !(A.voice === "male" ? FEMALE_VOICE : MALE_VOICE).test(v.name.replace(/\bfemale\b/i, "")) );
-  return fit.find(v => v.lang.replace("_", "-").toLowerCase() === here && v.localService) || fit.find(v => v.lang.replace("_", "-").toLowerCase() === here) || fit[0] || null;
+  // American English first, then the visitor's own English, then any.
+  const us = v => /^en[-_]us$/i.test(v.lang), mine = v => v.lang.replace("_", "-").toLowerCase() === here;
+  return fit.find(v => us(v) && v.localService) || fit.find(us) || fit.find(mine) || fit[0] || null;
 }
 async function speakLocal(l, g) {
   const text = l.text;
@@ -1921,6 +1930,16 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("hostDr
 document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { type = b.dataset.type; persist(); ended = false; resetView(); renderStats(); renderRecInfo(); });
 $("accent").oninput = () => { bot.accent = $("accent").value; persist(); applyBrand(); };
 $("scheme").replaceChildren(...SCHEMES.map(x => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; return o; }));
+// Voice: one of Claude's voices, or the browser's own (free, and different on every device).
+function renderVoicePick() {
+  if (!tts || SRV) return;
+  const sel = $("voicePick"), cur = CLAUDE_VOICES.includes(bot.voice) || bot.voice === "browser" ? bot.voice : claudeVoice();
+  sel.replaceChildren(...[...CLAUDE_VOICES.map(v => [v, `Claude voice: ${v[0].toUpperCase() + v.slice(1)}`]), ["browser", "This device's voice"]]
+    .map(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; }));
+  sel.value = cur; $("voiceBox").hidden = false;
+  sel.onchange = () => { bot.voice = sel.value; persist(); };
+}
+$("voiceTest").onclick = () => { stopSpeaking(); speak(`Hi, I'm ${bot.name}. Welcome to ${bot.business}. Let's get started with your first lesson.`); };
 $("scheme").onchange = () => { bot.theme = $("scheme").value; bot.accent = ""; persist(); applyBrand(); renderSlide(curSlide); };
 $("logoTxt").oninput = () => { bot.logo = $("logoTxt").value.trim().slice(0, 2); persist(); applyBrand(); renderSlide(curSlide); };
 function renderRecInfo() {
@@ -1975,6 +1994,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
         if (reason && VOICE_ERR[reason]) { voiceNote = VOICE_ERR[reason]; setStatus(); }
       }
     });
+    renderVoicePick();
     if (t.soundButton) t.soundButton($("soundSlot")).then(drawn => { platformSound = drawn; setStatus(); }).catch(() => {});
     if (t.onSound) t.onSound(({ drawn, on }) => { platformSound = drawn; soundOn = on; if (on) voiceNote = ""; setStatus(); });
     setStatus();
