@@ -301,7 +301,7 @@ async function serverTTS(text) {
 }
 async function speakLive(l, text) {
   if (tts) {
-    try { await tts.add([{ text, id: l.id, voice: "airy" }]); voiceNote = ""; setStatus(); return; }
+    try { await tts.add([{ text, id: l.id, voice: A.voice === "male" ? "buttery" : "airy" }]); voiceNote = ""; setStatus(); return; }
     catch (e) {
       const code = e && e.code;
       const soundOff = platformSound && !soundOn;
@@ -319,11 +319,21 @@ async function speakLive(l, text) {
   localQ = run.catch(() => {});
   return run;
 }
+// The browser's voice that fits the host (A.voice: "male" or "female"), from the voice's name; else the default.
+const MALE_VOICE = /\b(male|daniel|alex|fred|aaron|arthur|david|mark|guy|ryan|tom|rishi|reed|eddy|thomas|george|oliver|matthew|christopher|eric|roger|andrew|brian|steffan|liam)\b/i;
+const FEMALE_VOICE = /\b(female|samantha|victoria|karen|moira|tessa|zira|aria|jenny|susan|hazel|libby|sonia|serena|ava|allison|emma|michelle|catherine|nicky|martha|kate|fiona|joanna|natasha|clara)\b/i;
+function browserVoice() {
+  const all = (synth.getVoices && synth.getVoices()) || [], en = all.filter(v => /^en([-_]|$)/i.test(v.lang));
+  const want = A.voice === "male" ? MALE_VOICE : FEMALE_VOICE, here = (navigator.language || "en-US").toLowerCase();
+  const fit = en.filter(v => want.test(v.name) && !(A.voice === "male" ? FEMALE_VOICE : MALE_VOICE).test(v.name.replace(/\bfemale\b/i, "")) );
+  return fit.find(v => v.lang.replace("_", "-").toLowerCase() === here && v.localService) || fit.find(v => v.lang.replace("_", "-").toLowerCase() === here) || fit[0] || null;
+}
 async function speakLocal(l, g) {
   const text = l.text;
   if (synth && !synthBroken && !ttsOff) {
     const ok = await new Promise(res => {
       const u = new SpeechSynthesisUtterance(text); u.rate = 1.02;
+      try { const v = browserVoice(); if (v) u.voice = v; } catch {}
       let began = false;
       const dog = setTimeout(() => { if (!began) { synth.cancel(); res(false); } }, 1500);
       u.onstart = () => { began = true; clearTimeout(dog); current = l; l.mode = "word"; l.start = l.anchorT = performance.now(); l.anchorU = 0; speakingNow = true; };

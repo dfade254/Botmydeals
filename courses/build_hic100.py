@@ -283,7 +283,7 @@ FAQ = [
 course = {"type": "course", "bot": {
   "title": "HIC 100: Cannabis Industry Foundations",
   "tagline": "From the plant and its compounds to cultivation, manufacturing, testing, retail, regulation and safety, in short lessons you can ask questions about.",
-  "cta": "Enroll in HIC 100", "name": "Maya", "business": "Happy Institute of Cannabis", "logo": "h",
+  "cta": "Enroll in HIC 100", "name": "Daniel", "business": "Happy Institute of Cannabis", "logo": "h",
   "about": "Happy Institute of Cannabis teaches HIC 100, Cannabis Industry Foundations. The course covers the cannabis plant, cannabinoids and terpenes, genetics, cloning, cultivation, harvest and post-harvest, manufacturing, testing, packaging, transfer and distribution, retail, regulation in New Mexico, compliance, workplace safety and sanitation.",
   "offer": "To keep going and earn your HIC 100 certificate, enroll with Happy Institute of Cannabis.",
   "includes": ["The plant, cannabinoids and terpenes", "Genetics, cloning and the vegetative stage", "Commercial cultivation and harvest",
@@ -291,7 +291,7 @@ course = {"type": "course", "bot": {
                "Retail, regulation and compliance in New Mexico", "Workplace safety and sanitation"],
   "faq": [{"q": q, "a": a} for q, a in FAQ], "steps": L,
   "checkout": "", "booking": "", "guarantee": "", "testimonials": [],
-  "theme": "forest", "accent": "#f26a21", "avatar": "maya"}}
+  "theme": "forest", "accent": "#f26a21", "avatar": "daniel"}}
 
 # Checks: the page and server limits, and sentences the slide can split cleanly.
 b = course["bot"]

@@ -91,14 +91,14 @@ FAQ = [
 course = {"type": "course", "bot": {
   "title": "HIC 001: Introduction to Cannabis",
   "tagline": "Beginner level, no prerequisites. Learn what cannabis is, how it grows, its parts and what makes it unique, then test yourself with a short quiz.",
-  "cta": "Continue to HIC 100", "name": "Maya", "business": "Happy University", "logo": "h",
+  "cta": "Continue to HIC 100", "name": "Daniel", "business": "Happy University", "logo": "h",
   "about": "Happy University, home of the Happy Institute of Cannabis, teaches HIC 001, Introduction to Cannabis: a beginner course with no prerequisites on what cannabis is, the parts of the plant, male and female plants, indica, sativa and hybrid, cannabinoids and terpenes, and the plant's life cycle, with a final quiz. The next course is HIC 100, Cannabis Industry Foundations.",
   "offer": "Congratulations! You have completed your first course at Happy University and learned the basic fundamentals of the cannabis plant. Every expert starts with the basics, and your next step is HIC 100, Cannabis Industry Foundations. Stay curious. Stay educated. Stay happy.",
   "includes": ["What cannabis is", "The six parts of the plant", "Male and female plants", "Indica, sativa and hybrid",
                "Cannabinoids and terpenes", "The life cycle", "An eight-question final quiz"],
   "faq": [{"q": q, "a": a} for q, a in FAQ], "steps": L,
   "checkout": "", "booking": "", "guarantee": "", "testimonials": [],
-  "theme": "forest", "accent": "#f26a21", "avatar": "maya"}}
+  "theme": "forest", "accent": "#f26a21", "avatar": "daniel"}}
 
 # Checks: the page and server limits, sentences the slide can split cleanly, and well-formed questions.
 b = course["bot"]

@@ -1,6 +1,6 @@
 """Add a host to the avatar library that bot owners pick from.
 
-    python tools/add_avatar.py photo.jpg --id ava --name Ava [--size 512]
+    python tools/add_avatar.py photo.jpg --id ava --name Ava --voice female [--size 512]
     python tools/add_avatar.py --remove ava
 
 Writes web_demo/avatars/<id>.json (the same format as web_demo/avatar.json) and lists it in
@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--id")
     ap.add_argument("--name")
     ap.add_argument("--size", default="512")
+    ap.add_argument("--voice", choices=["female", "male"], default="female", help="which kind of voice the host speaks with")
     ap.add_argument("--remove")
     a = ap.parse_args()
     LIB.mkdir(parents=True, exist_ok=True)
@@ -48,7 +49,8 @@ def main():
     out = LIB / f"{a.id}.json"
     subprocess.run([sys.executable, str(ROOT / "tools" / "export_web_avatar.py"), a.photo, str(out), "--size", a.size],
                    check=True, cwd=ROOT, env={**__import__("os").environ, "PYTHONPATH": str(ROOT)})
-    idx = [e for e in idx if e["id"] != a.id] + [{"id": a.id, "name": a.name[:40], "thumb": thumb(out)}]
+    av = json.loads(out.read_text()); av["voice"] = a.voice; out.write_text(json.dumps(av))
+    idx = [e for e in idx if e["id"] != a.id] + [{"id": a.id, "name": a.name[:40], "voice": a.voice, "thumb": thumb(out)}]
     INDEX.write_text(json.dumps(idx, indent=1))
     print(f"{a.id}: {a.name} added; library has {len(idx)} hosts")
 

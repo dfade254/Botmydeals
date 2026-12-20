@@ -10,6 +10,9 @@ out = d / "index.html"
 if len(sys.argv) == 4 and sys.argv[1] == "--course":
     src = pathlib.Path(sys.argv[2]); c = json.loads(src.read_text())
     demo = {"id": src.stem, "type": c["type"], "bot": c["bot"]}
+    host = d / "avatars" / f"{c['bot'].get('avatar', '')}.json"            # the course's host, if it's in the library
+    if host.exists():
+        html = html.replace(data, host.read_text().replace("<", "\\u003c"), 1)
     html = html.replace("/*DEMO*/null", json.dumps(demo, ensure_ascii=False).replace("<", "\\u003c"))
     out = pathlib.Path(sys.argv[3])
 out.write_text(html)
