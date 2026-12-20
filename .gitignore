@@ -12,3 +12,4 @@ web_demo/narration/
 
 # Local Netlify folder
 .netlify
+demos/

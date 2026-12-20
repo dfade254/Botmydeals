@@ -26,7 +26,9 @@ const STEPS = [["Why work comes in waves", "Most freelancers rely on referrals. 
   ["The three channels", "Pick one outbound channel, one content channel and one partner channel. Outbound brings work this month, content brings work next quarter, partners bring the biggest projects."],
   ["The weekly hour", "Block one hour every Monday. Send five personal notes, publish one short post and check in with one partner. Track replies in a simple sheet."],
   ["Pricing with confidence", "Quote by project, not by hour. Offer three options so the client chooses how much, not whether. Most pick the middle one."]].map(([title, body]) => ({ title, body }));
-const SAMPLE = { title: "Get Steady Clients", tagline: "A simple weekly system that turns feast-or-famine freelancing into a steady stream of projects you actually want.",
+// A demo page built for one bot (build.py --course): its content replaces the sample below.
+const DEMO = /*DEMO*/null;
+const SAMPLE = DEMO ? DEMO.bot : { title: "Get Steady Clients", tagline: "A simple weekly system that turns feast-or-famine freelancing into a steady stream of projects you actually want.",
   cta: "Join Steady Clients – $499", name: "Maya", business: "Northwind Coaching", about: ABOUT, offer: OFFER, faq: FAQ, steps: STEPS, checkout: "https://example.com/checkout",
   includes: ["Six weeks of guided, step-by-step work", "Weekly live group coaching calls", "Ready-to-send outreach templates", "A private community of working designers"],
   guarantee: "30-day money-back guarantee", booking: "", accent: "", logo: "", theme: "midnight", avatar: "maya",
@@ -36,10 +38,10 @@ const SAMPLE = { title: "Get Steady Clients", tagline: "A simple weekly system t
 // come in #serverConfig. In Claude (the artifact) there is none and the page keeps its sample.
 const SRV = (() => { try { return JSON.parse($("serverConfig").textContent); } catch { return null; } })();
 const OWNER = SRV ? ((location.hash.match(/owner=([\w-]{20,})/) || [])[1] || null) : null;
-const KEY = SRV ? `bb-${SRV.slug}` : "botbuilder-demo-v1";
+const KEY = SRV ? `bb-${SRV.slug}` : DEMO ? `bb-demo-${DEMO.id}` : "botbuilder-demo-v1";
 let saved = {};
 try { saved = SRV ? {} : JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
-let type = SRV ? SRV.type || "sales" : saved.type || "sales";
+let type = SRV ? SRV.type || "sales" : saved.type || (DEMO && DEMO.type) || "sales";
 let bot = Object.assign({}, SAMPLE, SRV ? SRV.bot || {} : saved.bot || {});
 // Inside the admin console's builder (bot.html#preview in a frame): content comes from the console.
 const PREVIEW = !SRV && window.parent !== window && location.hash === "#preview";
