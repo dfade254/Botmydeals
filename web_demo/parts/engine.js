@@ -357,14 +357,14 @@ function stopSpeaking() {
 }
 
 // ---------- the bot's brain ------------------------------------------------
-let sample = null, history = [], abort = null, voiceName = "browser";
+let sample = null, history = [], abort = null, voiceName = "browser", modelUsed = "";
 function systemText() {
   const b = bot, goal = {
     sales: `You are the sales assistant on ${b.business}'s website. Help visitors understand the offer, answer questions honestly from the information below, and when a visitor is ready to buy, use show_checkout_link. If they are not ready, offer to save their email for a follow-up.`,
     course: `You are the teaching assistant for ${b.business}'s course. The page teaches each lesson from a fixed script and moves on when the learner says they understood; your job is only to answer the learner's questions about the lesson on screen, clearly, in one to three short sentences, and then stop. Use show_slide only if the learner asks to see another lesson. If they want to buy, use show_checkout_link.`,
     webinar: `You are the live host of ${b.business}'s webinar. The page presents the slides from a fixed script; your job is only to answer the visitor's questions, in one or two spoken sentences, and then stop: the page carries on with the next slide by itself. Each visitor turn starts with a note in brackets saying which slide is on screen. Use show_slide only if the visitor asks to see a particular slide again. If they want to buy, use show_checkout_link.` }[type];
   const facts = [`About: ${b.about}`, `Offer: ${b.offer}`, ...b.faq.map(x => `Q: ${x.q}\nA: ${x.a}`),
-    ...b.steps.map((s, i) => `${type === "course" ? "Lesson" : "Slide"} ${i}: ${quizOf(i) ? "quiz question (the right choice starts with *; never give it away before the learner answers on the page)" : slideTitle(i)}\n${s.body}`)];
+    ...b.steps.map((s, i) => `${type === "course" ? "Lesson" : "Slide"} ${i + 1}: ${quizOf(i) ? "quiz question (the right choice starts with *; never give it away before the learner answers on the page)" : slideTitle(i)}\n${s.body}`)];
   return `Your name is ${b.name}. ${goal}
 
 How you speak:
@@ -394,12 +394,13 @@ const tools = () => [
   { name: "save_lead", description: "Save the visitor's email so the team can follow up. Only when the visitor gave their email and agreed to be contacted.",
     inputSchema: { type: "object", properties: { email: { type: "string" }, note: { type: "string" } }, required: ["email", "note"], additionalProperties: false },
     execute: ({ email, note }) => /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(String(email || "").trim()) ? (ui.lead(String(email).trim(), String(note || "")), "Saved.") : "That email looks invalid; ask the visitor to repeat it." },
-  type !== "sales" && bot.steps.length && { name: "show_slide", description: "Show one slide or lesson on screen, by its number (starting at 0).",
-    inputSchema: { type: "object", properties: { index: { type: "integer" } }, required: ["index"], additionalProperties: false },
-    execute: ({ index }) => Number.isInteger(index) && index >= 0 && index < bot.steps.length ? (ui.slide(index), `Slide ${index} is on screen.`) : `No slide ${index}.` },
-  type === "course" && bot.steps.length && { name: "mark_lesson_complete", description: "Record that the learner finished a lesson, by its number (starting at 0).",
-    inputSchema: { type: "object", properties: { lesson: { type: "integer" } }, required: ["lesson"], additionalProperties: false },
-    execute: ({ lesson }) => Number.isInteger(lesson) && lesson >= 0 && lesson < bot.steps.length ? (ui.done(lesson), "Marked complete.") : `No lesson ${lesson}.` },
+  type !== "sales" && bot.steps.length && { name: "show_slide", description: "Show one slide or lesson on screen, by its number as listed above (the first is 1).",
+    inputSchema: { type: "object", properties: { number: { type: "integer" } }, required: ["number"], additionalProperties: false },
+    // Claude gives the number shown on screen; the page's own calls give the index (from 0).
+    execute: ({ number, index = number - 1 }) => Number.isInteger(index) && index >= 0 && index < bot.steps.length ? (ui.slide(index), `${Unit()} ${index + 1} is on screen.`) : `There is no ${unit()} ${number ?? index + 1}.` },
+  type === "course" && bot.steps.length && { name: "mark_lesson_complete", description: "Record that the learner finished a lesson, by its number as listed above (the first is 1).",
+    inputSchema: { type: "object", properties: { number: { type: "integer" } }, required: ["number"], additionalProperties: false },
+    execute: ({ number, lesson = number - 1 }) => Number.isInteger(lesson) && lesson >= 0 && lesson < bot.steps.length ? (ui.done(lesson), "Marked complete.") : `There is no lesson ${number ?? lesson + 1}.` },
 ].filter(Boolean);
 
 async function claudeReply(userText, onSentence) {
@@ -420,6 +421,7 @@ async function claudeReply(userText, onSentence) {
   const res = SRV ? await serverAsk(turns, { signal: abort.signal, onText: ({ text }) => { if (!text.startsWith(whole.slice(0, spoken))) return; whole = text; emit(false); } })
   : await sample(input, { tools: tools(), signal: abort.signal, model: "claude-opus-5-5", modelTier: "complex", effort: "low", cache: false,
     onText: ({ text }) => { if (/^Thinking\.*$/.test(text) || !text.startsWith(whole.slice(0, spoken))) return; whole = text; emit(false); } });
+  if (res && res.modelApplied && res.modelApplied !== modelUsed) { modelUsed = res.modelApplied; log("tool", `Answering with ${modelUsed}`); }
   if (res && res.text && res.text.startsWith(whole.slice(0, spoken))) whole = res.text;
   emit(true);
   history = turns.concat([{ role: "assistant", content: whole.trim() || "…" }]);

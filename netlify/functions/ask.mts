@@ -64,7 +64,7 @@ function invalid(tool: any, args: any): string | null {
 function runTool(name: string, args: any, b: Bot): string {
   if (name === "show_checkout_link") return "The checkout button is on screen.";
   if (name === "save_lead") return EMAIL.test(String(args.email || "").trim()) ? "Saved." : "That email looks invalid; ask the visitor to repeat it.";
-  if (name === "show_slide") return Number.isInteger(args.index) && args.index >= 0 && args.index < b.steps ? `Slide ${args.index} is on screen.` : `There is no slide ${args.index}.`;
+  if (name === "show_slide") return Number.isInteger(args.number) && args.number >= 1 && args.number <= b.steps ? `Number ${args.number} is on screen.` : `There is no slide ${args.number}.`;
   return "unknown tool";
 }
 // Split a reply at its last fallback block: before it only text is sent back next turn.

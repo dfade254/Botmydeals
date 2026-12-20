@@ -125,13 +125,15 @@ function quizOf(i) {
 let quizAns = new Map();                    // lesson -> was the answer right
 const quizTotal = () => bot.steps.filter((_, i) => quizOf(i)).length;
 const quizScore = () => [...quizAns.values()].filter(Boolean).length;
+const QUIZ_FILLER = new Set("i think it s is its the answer my option letter maybe guess say go with im going to pick choose final um uh ok okay so that would i ll".split(" "));
 const SAY_LETTER = { a: 0, ay: 0, eh: 0, hey: 0, b: 1, be: 1, bee: 1, c: 2, see: 2, sea: 2, she: 2, d: 3, dee: 3, e: 4, f: 5, ef: 5 };
 const norm = t => t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(the|a|an|its|it's|i think|answer|is|option|letter)\b/g, " ").replace(/\s+/g, " ").trim();
 // What the learner chose, from what they said or typed; -1 if it isn't an answer.
 function quizPick(Q, text) {
-  const raw = text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim(), w = raw.split(/\s+/);
-  const m = raw.match(/^(?:(?:i think |it'?s |the answer is |answer |option |letter )*)([a-f]|ay|eh|hey|be|bee|see|sea|she|dee|ef)$/);
-  if (m && SAY_LETTER[m[1]] !== undefined && SAY_LETTER[m[1]] < Q.opts.length) return SAY_LETTER[m[1]];
+  const raw = text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\bi d\b/g, " ").trim(), w = raw.split(/\s+/);
+  // "B", "bee", "is it B?", "I'd say C", "my answer is option A": filler words around a single letter.
+  const core = w.filter(x => !QUIZ_FILLER.has(x));
+  if (core.length === 1 && w.length <= 7 && SAY_LETTER[core[0]] !== undefined && SAY_LETTER[core[0]] < Q.opts.length) return SAY_LETTER[core[0]];
   const t = norm(text); if (!t || w.length > 12) return -1;
   const hits = Q.opts.map((o, j) => [j, norm(o)]).filter(([, o]) => o && (t.includes(o) || (t.length >= 3 && o.split(" ").includes(t))));
   return hits.length === 1 ? hits[0][0] : -1;

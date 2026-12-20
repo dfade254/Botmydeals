@@ -36,8 +36,8 @@ def run_tool(name: str, args: dict, b: dict) -> str:
     if name == "save_lead":
         return "Saved." if _EMAIL.match(str(args.get("email", "")).strip()) else "That email looks invalid; ask the visitor to repeat it."
     if name == "show_slide":
-        i = args.get("index")
-        return f"Slide {i} is on screen." if isinstance(i, int) and 0 <= i < len(b["steps"]) else f"There is no slide {i}."
+        n = args.get("number")
+        return f"Number {n} is on screen." if isinstance(n, int) and 1 <= n <= len(b["steps"]) else f"There is no slide {n}."
     return "unknown tool"
 
 

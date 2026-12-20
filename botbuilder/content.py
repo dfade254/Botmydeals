@@ -76,7 +76,7 @@ def system_prompt(b: dict, type_: str) -> str:
     }[type_]
     facts = [f"About: {b['about']}", f"Offer: {b['offer']}"]
     facts += [f"Q: {x['q']}\nA: {x['a']}" for x in b["faq"]]
-    facts += [f"{unit.title()} {i}: {'quiz question (the right choice starts with *; never give it away before the learner answers on the page)' if is_quiz(s) else slide_title(s)}\n{s['body']}"
+    facts += [f"{unit.title()} {i + 1}: {'quiz question (the right choice starts with *; never give it away before the learner answers on the page)' if is_quiz(s) else slide_title(s)}\n{s['body']}"
               for i, s in enumerate(b["steps"])] if type_ != "sales" else []
     return f"""Your name is {b['name']}. {goal}
 
@@ -102,8 +102,8 @@ def tools(b: dict, type_: str) -> list[dict]:
     t.append({"name": "save_lead", "description": "Save the visitor's email so the team can follow up. Only when the visitor gave their email and agreed to be contacted.",
               "input_schema": obj({"email": {"type": "string"}, "note": {"type": "string"}}, ["email", "note"])})
     if type_ != "sales" and b["steps"]:
-        t.append({"name": "show_slide", "description": "Show one slide or lesson on screen, by its number (starting at 0).",
-                  "input_schema": obj({"index": {"type": "integer"}}, ["index"])})
+        t.append({"name": "show_slide", "description": "Show one slide or lesson on screen, by its number as listed above (the first is 1).",
+                  "input_schema": obj({"number": {"type": "integer"}}, ["number"])})
     for x in t:
         x["eager_input_streaming"] = True
     return t
