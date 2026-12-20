@@ -1,0 +1,20 @@
+# Netlify: the course pages (static) plus three functions (Claude answers, emails, analytics).
+# In Netlify: Add new site → Import an existing project → GitHub → this repo. Everything below is read from here.
+[build]
+  base = "netlify"                 # keeps Netlify from installing the Python server's requirements.txt
+  command = "python3 build.py"     # builds site/ from ../courses/*.json
+  publish = "site"
+  functions = "functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "microphone=(self)"

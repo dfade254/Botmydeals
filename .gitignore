@@ -9,3 +9,6 @@ samples/
 *.env
 !.env.example
 web_demo/narration/
+
+# Local Netlify folder
+.netlify

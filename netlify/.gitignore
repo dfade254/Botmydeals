@@ -1,0 +1,4 @@
+site/
+functions/bots.generated.json
+node_modules/
+.netlify/

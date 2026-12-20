@@ -1,0 +1,10 @@
+{
+  "name": "botmydeals-netlify",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@netlify/blobs": "^11.1.15",
+    "@netlify/functions": "^7.1.1"
+  }
+}
