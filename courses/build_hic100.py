@@ -291,7 +291,8 @@ course = {"type": "course", "bot": {
                "Retail, regulation and compliance in New Mexico", "Workplace safety and sanitation"],
   "faq": [{"q": q, "a": a} for q, a in FAQ], "steps": L,
   "checkout": "", "booking": "", "guarantee": "", "testimonials": [],
-  "theme": "forest", "accent": "#f26a21", "avatar": "daniel"}}
+  "theme": "forest", "accent": "#f26a21", "avatar": "daniel",
+  "cartesia_voice": "91da735e-a937-4ac3-b8a5-e584a94ec2d3"}}   # Daniel's cloned voice (Netlify voice function)
 
 # Checks: the page and server limits, and sentences the slide can split cleanly.
 b = course["bot"]

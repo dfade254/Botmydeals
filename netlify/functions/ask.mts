@@ -3,6 +3,7 @@
 // The bot's instructions come from bots.generated.json (built from the saved course), never from the page.
 import Anthropic from "@anthropic-ai/sdk";
 import { getStore } from "@netlify/blobs";
+import { signSaid } from "../lib/voice.mts";
 import type { Config, Context } from "@netlify/functions";
 import BOTS from "./bots.generated.json" with { type: "json" };
 
@@ -11,7 +12,7 @@ const bots = BOTS as Record<string, Bot>;
 
 const MODEL = process.env.BOTBUILDER_MODEL || "claude-opus-5-5";
 const EFFORT = (process.env.BOTBUILDER_EFFORT || "low") as "low" | "medium" | "high";
-const MONTHLY_USD = Number(process.env.GLOBAL_MONTHLY_USD || "200");   // all Claude answers on this site, per month
+const MONTHLY_USD = Number(process.env.GLOBAL_MONTHLY_USD || "200");   // Claude's answers plus the voice, per month
 const MAX_TOOL_ROUNDS = 3;
 const REFUSAL = "Sorry, I can't help with that one. Is there anything else about the course I can answer?";
 // $ per token. Anything else is priced like Opus 5 so the cap errs on the safe side.
@@ -76,12 +77,13 @@ function afterFallback(content: any[]): [any[], any[]] {
 }
 
 export default async (req: Request, context: Context) => {
-  const b = bots[(context.params?.slug ?? new URL(req.url).pathname.split("/")[3])];
+  const slug = context.params?.slug ?? new URL(req.url).pathname.split("/")[3], b = bots[slug];
   if (!b) return new Response("Not found", { status: 404 });
   if (!process.env.ANTHROPIC_API_KEY) return new Response("AI answers are off on this site.", { status: 503 });
   const spend = getStore("spend");
   const key = `claude-${month()}`;
-  if (Number(await spend.get(key) || 0) >= MONTHLY_USD) return new Response("Monthly limit reached.", { status: 503 });
+  const voiceSpent = Number(await spend.get(`voice-${month()}`) || 0);              // the cap covers Claude and the voice
+  if (Number(await spend.get(key) || 0) + voiceSpent >= MONTHLY_USD) return new Response("Monthly limit reached.", { status: 503 });
   let msgs: any[];
   try {
     const body = await req.text();
@@ -97,7 +99,8 @@ export default async (req: Request, context: Context) => {
   const stream = new ReadableStream({
     async start(ctl) {
       const send = (ev: object) => ctl.enqueue(enc.encode(`data: ${JSON.stringify(ev)}\n\n`));
-      let spent = 0, said = false;
+      let spent = 0, said = false, whole = "";
+      const ts = Date.now();                               // signs what Claude says, so tts will voice it
       try {
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
           const s = client!.beta.messages.stream({
@@ -113,12 +116,13 @@ export default async (req: Request, context: Context) => {
             if (ev.type === "content_block_delta" && ev.delta.type === "text_delta" && ev.delta.text) {
               // Text after a tool call starts a new sentence: keep a space between them.
               const text = first && said && !/^\s/.test(ev.delta.text) ? " " + ev.delta.text : ev.delta.text;
-              first = false; said = true; send({ type: "text", text });
+              first = false; said = true; whole += text;
+              send({ type: "text", text, ts, sig: signSaid(slug, ts, whole) });
             }
           }
           const final: any = await s.finalMessage();
           spent += cost(final.usage, final.model || MODEL);
-          if (final.stop_reason === "refusal") { send({ type: "text", text: (said ? " " : "") + REFUSAL }); break; }
+          if (final.stop_reason === "refusal") { const t = (said ? " " : "") + REFUSAL; whole += t; send({ type: "text", text: t, ts, sig: signSaid(slug, ts, whole) }); break; }
           const [echo, finished] = afterFallback(final.content);
           const uses = finished.filter((x: any) => x.type === "tool_use");
           if (!uses.length || final.stop_reason === "max_tokens") break;

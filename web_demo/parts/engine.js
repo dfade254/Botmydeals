@@ -290,10 +290,11 @@ async function speak(text, meta = null) {
   }
   const run = speakLive(l, text); tail = run.catch(() => {}); return run;
 }
-let srvTtsOff = false;
+let srvTtsOff = false, lastSaid = null;          // lastSaid: Claude's latest answer, signed by the server so it may be voiced
 async function serverTTS(text) {
   try {
-    const r = await api(`/api/bots/${SRV.slug}/tts`, { method: "POST", body: { text } });
+    const r = await api(`/api/bots/${SRV.slug}/tts`, { method: "POST", body: { text, said: lastSaid } });
+    if (r.status === 501) { srvTtsOff = true; return null; }          // no voice set up: the browser's voice, quietly
     if (r.status === 429 || r.status === 503) { srvTtsOff = true; voiceNote = "Live voice is paused (limit reached); captions continue."; setStatus(); return null; }
     if (!r.ok) return null;
     return URL.createObjectURL(await r.blob());
@@ -474,7 +475,7 @@ async function serverAsk(turns, { signal, onText }) {
       const raw = buf.slice(0, i); buf = buf.slice(i + 2);
       const m = raw.match(/^data: (.*)$/m); if (!m) continue;
       const ev = JSON.parse(m[1]);
-      if (ev.type === "text") { text += ev.text; onText({ text }); }
+      if (ev.type === "text") { text += ev.text; if (ev.sig) lastSaid = { text, ts: ev.ts, sig: ev.sig }; onText({ text }); }
       else if (ev.type === "tool" && T[ev.name]) { try { T[ev.name].execute(ev.input || {}); } catch {} }
       else if (ev.type === "error") throw { code: ev.code || "failed" };
     }

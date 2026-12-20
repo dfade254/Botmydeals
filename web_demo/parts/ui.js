@@ -686,7 +686,7 @@ $("hear").onclick = e => {
   if (!tts) return;
   const text = lastUnheard || greeting(); lastUnheard = ""; voiceNote = ""; ttsOff = false; setStatus();
   const l = makeLine(text); lines.set(l.id, l);
-  tts.speak([{ text, id: l.id, voice: "airy" }]).catch(e => { voiceNote = VOICE_ERR[e?.code === "stopped" ? e.reason : e?.code] || ""; lastUnheard = text; setStatus(); });
+  tts.speak([{ text, id: l.id, voice: claudeVoice() }]).catch(e => { voiceNote = VOICE_ERR[e?.code === "stopped" ? e.reason : e?.code] || ""; lastUnheard = text; setStatus(); });
 };
 
 // ---------- tabs (course) --------------------------------------------------------

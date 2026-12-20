@@ -10,7 +10,18 @@ The course page is static (built from `courses/*.json`); three Netlify Functions
 | `turn` | `POST /api/bots/:slug/turn` | saves each question and the answer she gave |
 | `sessions` | `GET /api/bots/:slug/sessions[/:sid]` | the session list and one conversation, for `/admin/` (needs the key) |
 | `stripe` | `POST /api/stripe/webhook` | marks a session as paid when a Stripe checkout completes (needs `STRIPE_WEBHOOK_SECRET`) |
+| `tts` | `POST /api/bots/:slug/tts` | the host's cloned voice (Cartesia): script lines and Claude's signed answers only, each cached so it's paid for once |
 | `cleanup` | daily | deletes saved sessions older than 90 days (emails are kept) |
+
+## The host's voice
+
+Each course names its host's Cartesia voice in `courses/<id>.json` as `"cartesia_voice": "<voice id>"` (Daniel's
+cloned voice for the Happy University courses). With `CARTESIA_API_KEY` set in Netlify, every line is spoken in that
+voice: each script line is recorded the first time anyone hears it and then replayed free (Netlify Blobs, store
+`voice`), and Claude's answers are voiced live. The function only voices the course's own lines, or an answer Claude
+just gave on the site (signed by the `ask` function), so the voice can't be used to say anything else. Voice spending
+counts toward `GLOBAL_MONTHLY_USD` together with Claude's. Without the key, or if Cartesia fails, the page uses the
+visitor's browser voice. `CARTESIA_VOICE_ID`, if set, overrides the voice for every course.
 
 ## Taking payment with Stripe
 
@@ -37,6 +48,7 @@ Voice is the browser's own (free); the mic uses the browser's speech recognition
 2. **Site configuration → Environment variables**:
    - `ANTHROPIC_API_KEY` (required for Claude answers; without it she answers from the script and FAQ only). Mark it secret.
    - `LEADS_KEY`: a long random password (12+ characters). It opens `/admin/` (sessions) and the email download.
+   - `CARTESIA_API_KEY` (optional, for the host's own voice): see "The host's voice". Mark it secret.
    - `STRIPE_WEBHOOK_SECRET` (optional): see "Taking payment with Stripe". Mark it secret.
    - optional: `GLOBAL_MONTHLY_USD` (default 200), `BOTBUILDER_EFFORT` (default low).
 3. Deploy. The course is at `/` and `/b/hic-100/`. Every push to `main` redeploys.
