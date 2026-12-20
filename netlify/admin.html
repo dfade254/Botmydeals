@@ -18,7 +18,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 14p
 th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;background:var(--bg)}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--s1)}tbody tr[aria-selected=true]{background:var(--s2)}
 .bar{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
-.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--s2);color:var(--mut)}.tag.ai{color:var(--acc)}.tag.done{color:var(--ok)}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--s2);color:var(--mut)}.tag.ai{color:var(--acc)}.tag.done{color:var(--ok)}.tag.paid{color:#fff;background:var(--ok)}
 #detail{padding:22px;overflow:auto;max-height:calc(100dvh - 70px)}
 .q,.a{max-width:85%;padding:10px 14px;border-radius:14px;margin:6px 0;white-space:pre-wrap}
 .q{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:4px}.a{background:var(--s2);border-bottom-left-radius:4px}
@@ -54,6 +54,7 @@ const COURSES = /*COURSES*/[];
 const $ = id => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 let key = sessionStorage.getItem("bb-key") || "", lessons = 0, lessonTitles = [];
+const money = p => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: (p.currency || "usd").toUpperCase() }).format((p.amount || 0) / 100); } catch { return ""; } };
 const when = t => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const get = path => fetch(path, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
 $("course").replaceChildren(...COURSES.map(c => { const o = el("option", "", c.title); o.value = c.slug; return o; }));
@@ -73,7 +74,7 @@ async function open() {
     const reached = Math.max(0, (s.maxLesson ?? -1) + 1), pct = lessons ? Math.round(reached / lessons * 100) : 0;
     const prog = el("td"); const bar = el("span", "bar"); const fill = el("i"); fill.style.width = pct + "%"; bar.append(fill);
     prog.append(bar, document.createTextNode(lessons ? `${reached}/${lessons}` : "—"));
-    const tags = el("td"); if (s.completed) tags.append(el("span", "tag done", "Finished")); if (s.clicks) tags.append(" ", el("span", "tag ai", "Clicked offer"));
+    const tags = el("td"); if (s.completed) tags.append(el("span", "tag done", "Finished")); if (s.clicks) tags.append(" ", el("span", "tag ai", "Clicked offer")); if (s.paid) tags.append(" ", el("span", "tag paid", `Paid ${money(s.paid)}`));
     tr.append(el("td", "", when(s.started)), prog, el("td", "", String(s.questions || 0)), el("td", "", s.email || "—"), tags);
     tr.onclick = () => show(s.sid, tr);
     return tr;
@@ -85,7 +86,7 @@ async function show(sid, tr) {
   const r = await get(`/api/bots/${slug()}/sessions/${sid}`); if (!r.ok) { box.replaceChildren(el("p", "mut", "Couldn't load this session.")); return; }
   const d = await r.json(), m = d.meta || {};
   const head = el("div"); head.append(el("h2", "", when(d.turns[0]?.at || parseInt(sid.slice(0, 9), 36))));
-  head.append(el("p", "mut", [`Reached lesson ${Math.max(0, (m.maxLesson ?? -1) + 1)} of ${lessons}`, m.completed ? "finished the course" : "", d.lead ? `left their email: ${d.lead.email}` : "", m.offer ? "saw the offer" : ""].filter(Boolean).join(" · ")));
+  head.append(el("p", "mut", [`Reached lesson ${Math.max(0, (m.maxLesson ?? -1) + 1)} of ${lessons}`, m.completed ? "finished the course" : "", d.lead ? `left their email: ${d.lead.email}` : "", m.offer ? "saw the offer" : "", d.paid ? `paid ${money(d.paid)}` : ""].filter(Boolean).join(" · ")));
   box.replaceChildren(head);
   if (!d.turns.length) box.append(el("p", "mut", "No questions in this session: they watched the lessons."));
   for (const t of d.turns) {

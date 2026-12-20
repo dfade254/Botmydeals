@@ -183,6 +183,7 @@ const ui = {
     track("slide", i);
   },
   lead(email, note = "") {
+    leadEmail = email;
     if (SRV) api(`/api/bots/${SRV.slug}/lead`, { method: "POST", body: { email, note: String(note).slice(0, 300), sid } }).catch(() => {}); $("emailLbl").textContent = "Email saved"; $("endMail").lastChild.textContent = "Notes on their way"; log("tool", `Email saved: ${email}`); track("lead"); },
   done(i) {
     if (doneSet.has(i)) return;
@@ -530,7 +531,19 @@ function updateDock() {
 }
 $("offerClose").onclick = () => { $("offer").hidden = true; };
 $("offerMail").onclick = () => openEmail();
-for (const id of ["offerJoin", "buy", "eoJoin", "spJoin"]) $(id).addEventListener("click", () => track("click"));
+// Stripe Payment Links: tag the payment with this session (so the owner sees who paid) and fill in a known email.
+let leadEmail = "";
+function payUrl() {
+  const u = bot.checkout || "";
+  if (!/^https:\/\/buy\.stripe\.com\//.test(u)) return u;
+  try {
+    const x = new URL(u);
+    if (SRV && sid) x.searchParams.set("client_reference_id", `${SRV.slug}__${sid}`);
+    if (leadEmail) x.searchParams.set("prefilled_email", leadEmail);
+    return x.href;
+  } catch { return u; }
+}
+for (const id of ["offerJoin", "buy", "eoJoin", "spJoin"]) $(id).addEventListener("click", e => { if (hasCheckout()) e.currentTarget.href = payUrl(); track("click"); });
 
 // ---------- skip through slides / lessons --------------------------------------------
 function goTo(i) {

@@ -2,6 +2,7 @@
 //   <slug>/<sid>/meta            {started, last, maxLesson, questions, offer, clicks, completed}
 //   <slug>/<sid>/t/<time>-<rand> {at, lesson, q, a, by}       one question and its answer
 //   <slug>/<sid>/lead            {email, at}
+//   <slug>/<sid>/paid            {at, amount, currency, email}   from the Stripe webhook
 // A session id starts with its start time in base 36, so keys sort by date.
 import { getStore } from "@netlify/blobs";
 

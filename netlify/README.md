@@ -9,7 +9,17 @@ The course page is static (built from `courses/*.json`); three Netlify Functions
 | `event` | `POST /api/bots/:slug/event` | daily counts, and each session's progress (Netlify Blobs) |
 | `turn` | `POST /api/bots/:slug/turn` | saves each question and the answer she gave |
 | `sessions` | `GET /api/bots/:slug/sessions[/:sid]` | the session list and one conversation, for `/admin/` (needs the key) |
+| `stripe` | `POST /api/stripe/webhook` | marks a session as paid when a Stripe checkout completes (needs `STRIPE_WEBHOOK_SECRET`) |
 | `cleanup` | daily | deletes saved sessions older than 90 days (emails are kept) |
+
+## Taking payment with Stripe
+
+1. In Stripe, create a **Payment Link** for the course (Product catalog → your product → Create payment link).
+   Its address starts with `https://buy.stripe.com/`. Put it in the course's `checkout` field (in `courses/<id>.json`).
+   Every "Enroll" button opens it. The page adds the visitor's session to the link, and their email if they gave it.
+2. To see who paid: in Stripe, Developers → Webhooks → Add endpoint, URL `https://YOUR-SITE.netlify.app/api/stripe/webhook`,
+   event `checkout.session.completed`. Copy its signing secret (`whsec_…`) into Netlify as `STRIPE_WEBHOOK_SECRET`,
+   then redeploy. Paid sessions get a green "Paid" tag in `/admin/`. Your Stripe dashboard stays the record of payments.
 
 ## Reading the sessions
 
@@ -27,6 +37,7 @@ Voice is the browser's own (free); the mic uses the browser's speech recognition
 2. **Site configuration → Environment variables**:
    - `ANTHROPIC_API_KEY` (required for Claude answers; without it she answers from the script and FAQ only). Mark it secret.
    - `LEADS_KEY`: a long random password (12+ characters). It opens `/admin/` (sessions) and the email download.
+   - `STRIPE_WEBHOOK_SECRET` (optional): see "Taking payment with Stripe". Mark it secret.
    - optional: `GLOBAL_MONTHLY_USD` (default 200), `BOTBUILDER_EFFORT` (default low).
 3. Deploy. The course is at `/` and `/b/hic-100/`. Every push to `main` redeploys.
 
