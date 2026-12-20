@@ -187,6 +187,15 @@
   <p class="diag" style="margin-top:8px">Sample business and demo content. This page runs in your browser, so lip-sync is estimated from the words being spoken.</p>
 </aside>
 
+<dialog id="nextDlg" aria-labelledby="nextH">
+  <form method="dialog">
+    <p class="eyebrow" style="margin:0 0 6px">Up next</p>
+    <h2 id="nextH"></h2>
+    <p style="color:var(--mut)" id="nextP"></p>
+    <div class="btns"><a class="btn primary" id="nextGo" rel="noopener">Start the next lesson →</a><button value="close" class="btn quiet">Not now</button></div>
+  </form>
+</dialog>
+
 <dialog id="emailDlg">
   <form method="dialog" id="emailForm">
     <h2 id="emailH">Get the notes by email</h2>

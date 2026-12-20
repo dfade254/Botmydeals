@@ -1,4 +1,4 @@
-import json, pathlib, sys
+import json, os, pathlib, sys
 # python3 build.py --course ../courses/hic-001.json out.html   builds a demo page that opens on that course.
 d = pathlib.Path(__file__).parent
 data = (d / "avatar.json").read_text().replace("<", "\\u003c")
@@ -10,6 +10,8 @@ out = d / "index.html"
 if len(sys.argv) == 4 and sys.argv[1] == "--course":
     src = pathlib.Path(sys.argv[2]); c = json.loads(src.read_text())
     demo = {"id": src.stem, "type": c["type"], "bot": c["bot"]}
+    if os.environ.get("NEXT_URL") is not None:           # a demo links to the next course's demo
+        demo["bot"]["next_url"] = os.environ["NEXT_URL"]
     host = d / "avatars" / f"{c['bot'].get('avatar', '')}.json"            # the course's host, if it's in the library
     if host.exists():
         html = html.replace(data, host.read_text().replace("<", "\\u003c"), 1)

@@ -30,6 +30,7 @@ def clean(raw: dict) -> dict:
         "theme": raw.get("theme") if raw.get("theme") in SCHEMES else "midnight",
         "avatar": raw.get("avatar") if _AVATAR.match(str(raw.get("avatar") or "")) else "maya",
         "logo": _s(raw.get("logo"), 2),
+        "next_title": _s(raw.get("next_title"), 100), "next_url": "",
         "includes": [_s(x, 120) for x in (raw.get("includes") or [])[:8] if _s(x, 120)],
         "faq": [{"q": _s(x.get("q"), 200), "a": _s(x.get("a"), 600)} for x in (raw.get("faq") or [])[:30]
                 if isinstance(x, dict) and _s(x.get("q"), 200) and _s(x.get("a"), 600)],
@@ -38,6 +39,9 @@ def clean(raw: dict) -> dict:
         "testimonials": [{"quote": _s(x.get("quote"), 400), "name": _s(x.get("name"), 80)} for x in (raw.get("testimonials") or [])[:6]
                          if isinstance(x, dict) and _s(x.get("quote"), 400)],
     }
+    nu = _s(raw.get("next_url"), 500)                  # the next course: https, or a page on this site
+    if nu and re.match(r"^(https://[^\s<>\"']+|/[\w\-/]*)$", nu):
+        b["next_url"] = nu
     for k in ("checkout", "booking"):                  # links are buttons: https only
         u = _s(raw.get(k), 500)
         if u and not re.match(r"^https://[^\s<>\"']+$", u):

@@ -98,6 +98,7 @@ course = {"type": "course", "bot": {
                "Cannabinoids and terpenes", "The life cycle", "An eight-question final quiz"],
   "faq": [{"q": q, "a": a} for q, a in FAQ], "steps": L,
   "checkout": "", "booking": "", "guarantee": "", "testimonials": [],
+  "next_title": "HIC 100: Cannabis Industry Foundations", "next_url": "/b/hic-100/",
   "theme": "forest", "accent": "#f26a21", "avatar": "daniel",
   "cartesia_voice": "91da735e-a937-4ac3-b8a5-e584a94ec2d3"}}   # Daniel's cloned voice (Netlify voice function)
 

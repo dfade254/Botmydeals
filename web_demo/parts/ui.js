@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- transcript ---------------------------------------------------------
-let lastBotTurn = null, lastBotSpan = null;
+let lastBotTurn = null, lastBotSpan = null, noMic = false;   // noMic: no voice input here (see dictation below)
 function log(role, text, turn) {
   $("logEmpty").hidden = true;
   if (role === "bot" && turn != null && turn === lastBotTurn && lastBotSpan) { lastBotSpan.textContent += " " + text; $("paneT").scrollTop = 1e9; return; }
@@ -339,7 +339,7 @@ function resetView() {
   $("copy").textContent = `© ${new Date().getFullYear()} ${bot.business}`;
   $("disclose").textContent = `${bot.name} is an AI host, not a person.` + (SAVE ? " Conversations are saved for 90 days to improve this course." : "");
   $("saveNote").hidden = !SAVE;
-  $("talkHint").textContent = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
+  $("talkHint").textContent = noMic ? "Voice input isn't available here. Type your question, or use the mic on your keyboard." : `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
   $("text").placeholder = `Ask ${bot.name} anything…`;
   applyBrand();
   resumeAt = type !== "sales" && bot.steps.length ? Math.min(savedSlide(), bot.steps.length) : 0;
@@ -427,6 +427,7 @@ async function handle(text, opts = {}) {
     scheduleNext(my, 4500);                 // time to answer before she moves on
   } else if (type === "course" && !opts.last) scheduleCourse(my, opts.slide !== undefined ? opts.slide : curSlide, opts.quiz ? 2500 : 6000);
   else scheduleNext(my);
+  scheduleWrap();
   return true;
 }
 // Asking what the product costs ("how much is it?"), not how to price something.
@@ -493,11 +494,25 @@ async function nextLesson(k) {
   if (k + 1 >= n) {
     step = n; courseOn = false; updateControls();
     const ok = await handle("(Page note: that was the last lesson. Wrap up and present the offer.)", { internal: true, last: true });
-    if (ok && started) { if (!offerShown) offerPending = true; await flushOffer(busy); }
+    if (ok && started) { if (!offerShown) offerPending = true; await flushOffer(busy); scheduleWrap(); }
     return;
   }
   ui.slide(k + 1); step = k + 1;
   handle(`(Page note: lesson ${k + 2} of ${n}, "${slideTitle(k + 1)}", is now on screen. Teach it briefly, then check they understood.)`, { internal: true, slide: k + 1 });
+}
+// After the last lesson (or slide) she waits for questions; if none come, the session ends by itself
+// and the end screen shows what's next. Talking, typing or a pending answer holds it.
+const WRAP_MS = 15000;
+let wrapTimer = null;
+function scheduleWrap() {
+  clearTimeout(wrapTimer);
+  const done = type === "course" ? step >= bot.steps.length : type === "webinar" ? !presenting && nextSlide >= bot.steps.length : false;
+  if (!started || !done) return;
+  wrapTimer = setTimeout(function go() {
+    if (!started) return;
+    if (micOn || thinking || talking() || $("text").value.trim() || document.activeElement === $("text")) { wrapTimer = setTimeout(go, 3000); return; }
+    endSession();
+  }, WRAP_MS);
 }
 let presentTok = 0;
 async function present() {
@@ -505,7 +520,7 @@ async function present() {
   if (k >= n) {
     presenting = false; updateControls();
     const ok = await handle("(Page note: that was the last slide. Wrap up in two or three sentences, present the offer, and use show_checkout_link. Then invite questions.)", { internal: true, last: true });
-    if (ok && tok === presentTok && started) { if (!offerShown) offerPending = true; await flushOffer(busy); }
+    if (ok && tok === presentTok && started) { if (!offerShown) offerPending = true; await flushOffer(busy); scheduleWrap(); }
     return ok;
   }
   ui.slide(k);
@@ -748,7 +763,8 @@ function endSession() {
   $("endTitle").textContent = type === "webinar" ? "Thanks for watching" : type === "course" ? (doneSet.size >= n ? "Course complete" : "Nice work today") : "Thanks for chatting";
   $("endLede").textContent = type === "sales" ? `If anything else comes up, ${bot.name} is here any time.` : "Here are the key points to take with you.";
   const rc = $("recap"); rc.textContent = "";
-  if (type !== "sales") bot.steps.forEach((s, i) => rc.append(el("li", "", `${slideTitle(i)} — ${sentences(s.body)[0] || ""}`)));
+  if (type !== "sales") bot.steps.forEach((s, i) => { if (!quizOf(i)) rc.append(el("li", "", `${slideTitle(i)} — ${sentences(s.body)[0] || ""}`)); });
+  if (type === "course" && quizAns.size) $("endLede").textContent = `You scored ${quizScore()} out of ${quizTotal()} on the quiz. Here are the key points to take with you.`;
   rc.hidden = !rc.children.length;
   $("endBook").hidden = !/^https:\/\//.test(bot.booking || ""); $("endBook").href = bot.booking || "#";
   $("again").textContent = type === "webinar" ? "↻ Watch again" : type === "course" ? "↻ Back to the course" : `↻ Talk to ${bot.name} again`;
@@ -763,6 +779,13 @@ function endSession() {
   $("dock").hidden = true; document.body.classList.remove("has-dock");
   show("ended");
   updateControls(); setStatus();
+  clearTimeout(wrapTimer);
+  if ((finished || (type === "course" && step >= n)) && bot.next_url && type !== "sales") {
+    $("nextH").textContent = bot.next_title || "The next lesson";
+    $("nextP").textContent = `You finished ${bot.title || "this course"}. Ready to keep going?`;
+    $("nextGo").href = bot.next_url; $("nextGo").target = /^https:/.test(bot.next_url) ? "_blank" : "_self";
+    setTimeout(() => { if (ended && !$("nextDlg").open) $("nextDlg").showModal(); }, 900);
+  }
 }
 $("end").onclick = endSession;
 $("endChat").onclick = endSession;
@@ -906,7 +929,13 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     setStatus();
   });
   CAP.use("dictation").then(d => {
-    if (!d || PREVIEW) return;                      // in the console's preview the console's Talk button listens
+    if (PREVIEW) return;                             // in the console's preview the console's Talk button listens
+    if (!d) {                                        // no mic here: tapping the host opens the question box
+      noMic = true; const h = $("talkHint");
+      h.textContent = "Voice input isn't available here. Type your question, or use the mic on your keyboard."; h.hidden = false;
+      $("face").addEventListener("click", e => { if (started && !e.target.closest("button")) { $("text").focus(); } });
+      return;
+    }
     const mic = $("mic"); mic.hidden = false;
     $("talkHint").hidden = false;
     let heard = "", state = "idle", quiet = null, noteT = null;
