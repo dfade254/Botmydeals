@@ -962,7 +962,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       h.textContent = msg; h.hidden = false; faceNote(msg, msg.length > 90 ? 12000 : 6000); clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
     // Plain words for why the mic stopped or never started. Blocked-mic notes stay up longer.
     const micWhy = (r, start) => ({
-      not_granted: "The mic is blocked. Allow the microphone for this page (the icon by the address bar, or your phone's Settings), then tap " + bot.name + " again.",
+      not_granted: "The mic was refused. Reload the page and tap " + bot.name + " again. If it still says this, tap the lock by the address bar → Permissions → Microphone → Allow.",
       service_off: "Voice typing is off on this device. On iPhone turn on Settings → General → Keyboard → Enable Dictation (and Siri), then try again.",
       unavailable: "Voice input isn't available here. Type your question, or use the mic on your keyboard.",
       no_mic: "No microphone was found. Check that one is connected and not used by another app.",
@@ -986,10 +986,6 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       if (st === "listening") faceNote(heard ? "“" + heard + "”" : "Listening… go ahead", 0);
       if (st !== "idle") return;
       clearTimeout(quiet);
-      // Phones close the mic after a second of quiet. If it closed on its own before any words, open it again (twice at most).
-      if (!stopAsked && !heard.trim() && started && retries < 2 && performance.now() - startAt < 8000 && !["not_granted", "unavailable", "viewer_stopped", "hidden"].includes(reason)) {
-        retries++; d.start().then(() => {}, () => { micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`); afterMic(""); }); return;
-      }
       faceNote("", 0);
       if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(micWhy(reason));
       else if (!stopAsked && !heard.trim() && started) micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`);
