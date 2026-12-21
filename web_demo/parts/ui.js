@@ -724,6 +724,18 @@ function start() {
   begin();
 }
 $("start").onclick = start;
+// Tapping the host always does something: before the start it starts; with a mic it listens;
+// without one it opens the question box and says why. A ring flashes so the tap shows.
+let talkFn = null;
+$("face").addEventListener("click", e => {
+  if (e.target.closest("button")) return;
+  const f = $("face"); f.classList.remove("tapped"); void f.offsetWidth; f.classList.add("tapped");
+  if (!started) { if (!ended) start(); return; }
+  if (talkFn) { talkFn(); return; }
+  const h = $("talkHint"); h.hidden = false;
+  if (!noMic) h.textContent = "The mic is still getting ready. Type your question below, or tap again in a moment.";
+  $("text").focus();
+});
 $("facePlay").onclick = e => { e.stopPropagation(); start(); };
 $("face").addEventListener("click", e => { if (!started && !e.target.closest("button")) start(); });
 
@@ -928,12 +940,12 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     if (t.onSound) t.onSound(({ drawn, on }) => { platformSound = drawn; soundOn = on; if (on) voiceNote = ""; setStatus(); });
     setStatus();
   });
-  CAP.use("dictation").then(d => {
-    if (PREVIEW) return;                             // in the console's preview the console's Talk button listens
+  Promise.race([CAP.use("dictation").catch(() => null), new Promise(r => setTimeout(() => r(undefined), 4000))]).then(d => {
+    if (PREVIEW) return;
+    if (d === undefined) d = null;               // the app never answered: treat it as no mic                             // in the console's preview the console's Talk button listens
     if (!d) {                                        // no mic here: tapping the host opens the question box
       noMic = true; const h = $("talkHint");
       h.textContent = "Voice input isn't available here. Type your question, or use the mic on your keyboard."; h.hidden = false;
-      $("face").addEventListener("click", e => { if (started && !e.target.closest("button")) { $("text").focus(); } });
       return;
     }
     const mic = $("mic"); mic.hidden = false;
@@ -951,6 +963,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       no_speech: `I didn't hear anything. Tap ${bot.name} and start talking right away.`,
       network: "Voice typing needs an internet connection. Check it and try again.",
       busy: `The mic was still busy. Tap ${bot.name} again.`,
+      no_answer: "The browser didn't turn the mic on. Check it's allowed for this page, or type your question below.",
     }[r] || `The mic ${start ? "didn't start" : "stopped"} (${r}). Tap ${bot.name} to try again.`);
     const PAUSE_MS = 1300;              // this long without new words = you've finished
     const showText = partial => { $("text").value = (heard + (partial ? " " + partial : "")).trim(); };
@@ -979,7 +992,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     };
     mic.onclick = talk;
     micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") d.stop().catch(() => {}); };
-    $("face").addEventListener("click", e => { if (started && !e.target.closest("button")) talk(); });
+    talkFn = talk;
     document.addEventListener("keydown", e => {
       if (e.code !== "Space" || e.repeat || e.target.closest("input,textarea,button,dialog,a")) return;
       if (!started) return;
@@ -1014,10 +1027,11 @@ function makeDictation(serverStt) {
         rec = new SR(); rec.continuous = !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
         rec.interimResults = true; rec.lang = "en-US";
         let why = "";
-        rec.onstart = () => set("listening");
+        const stuck = setTimeout(() => { if (state === "starting") { try { rec && rec.abort(); } catch {} rec = null; set("idle", "no_answer"); } }, 5000);
+        rec.onstart = () => { clearTimeout(stuck); set("listening"); };
         rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) h.final({ text: r[0].transcript + " " }); else h.partial({ text: r[0].transcript }); } };
         rec.onerror = e => { why = { "not-allowed": "not_granted", "service-not-allowed": "service_off", "audio-capture": "no_mic", "no-speech": "no_speech", network: "network" }[e.error] || (e.error === "aborted" ? "" : e.error || ""); };
-        rec.onend = () => { rec = null; if (state !== "idle") set("idle", why); };
+        rec.onend = () => { clearTimeout(stuck); rec = null; if (state !== "idle") set("idle", why); };
         set("starting");
         try { rec.start(); } catch (e) { rec = null; set("idle", "busy"); throw { code: "busy" }; }
         return;
