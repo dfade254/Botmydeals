@@ -726,7 +726,13 @@ function start() {
 $("start").onclick = start;
 // Tapping the host always does something: before the start it starts; with a mic it listens;
 // without one it opens the question box and says why. A ring flashes so the tap shows.
-let talkFn = null;
+let talkFn = null, faceNoteT = null;
+// A short line on the host's picture: what the mic heard, or why it stopped. ms 0 = until replaced.
+function faceNote(msg, ms) {
+  const n = $("micNote"); clearTimeout(faceNoteT);
+  n.textContent = msg; n.hidden = !msg;
+  if (msg && ms) faceNoteT = setTimeout(() => { n.hidden = true; }, ms);
+}
 $("face").addEventListener("click", e => {
   if (e.target.closest("button")) return;
   const f = $("face"); f.classList.remove("tapped"); void f.offsetWidth; f.classList.add("tapped");
@@ -953,7 +959,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     let heard = "", state = "idle", quiet = null, noteT = null;
     // Says under the box why the mic stopped or didn't start, then puts the usual hint back.
     const micNote = msg => { const h = $("talkHint"), was = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
-      h.textContent = msg; h.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
+      h.textContent = msg; h.hidden = false; faceNote(msg, msg.length > 90 ? 12000 : 6000); clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
     // Plain words for why the mic stopped or never started. Blocked-mic notes stay up longer.
     const micWhy = (r, start) => ({
       not_granted: "The mic is blocked. Allow the microphone for this page (the icon by the address bar, or your phone's Settings), then tap " + bot.name + " again.",
@@ -966,8 +972,10 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       no_answer: "The browser didn't turn the mic on. Check it's allowed for this page, or type your question below.",
     }[r] || `The mic ${start ? "didn't start" : "stopped"} (${r}). Tap ${bot.name} to try again.`);
     const PAUSE_MS = 1300;              // this long without new words = you've finished
-    const showText = partial => { $("text").value = (heard + (partial ? " " + partial : "")).trim(); };
-    const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(() => d.stop().catch(() => {}), PAUSE_MS); };
+    const showText = partial => { const t = (heard + (partial ? " " + partial : "")).trim(); $("text").value = t; if (t) faceNote("“" + t + "”", 0); };
+    let stopAsked = false, stopAt = 0, startAt = 0, retries = 0;
+    const askStop = () => { stopAsked = true; stopAt = performance.now(); d.stop().catch(() => {}); };
+    const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(askStop, PAUSE_MS); };
     d.onPartial(({ text }) => { showText(text); armPause(); });
     d.onFinal(({ text }) => { heard = (heard + text).trim(); showText(""); armPause(); });
     d.onState(({ state: st, reason }) => {
@@ -975,23 +983,38 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       const on = st === "starting" || st === "listening";
       mic.classList.toggle("on", on); $("face").classList.toggle("listening", on);
       mic.setAttribute("aria-label", st === "listening" ? "Listening… press again to send" : st === "starting" ? "Starting the microphone…" : "Talk (Space)");
+      if (st === "listening") faceNote(heard ? "“" + heard + "”" : "Listening… go ahead", 0);
       if (st !== "idle") return;
       clearTimeout(quiet);
+      // Phones close the mic after a second of quiet. If it closed on its own before any words, open it again (twice at most).
+      if (!stopAsked && !heard.trim() && started && retries < 2 && performance.now() - startAt < 8000 && !["not_granted", "unavailable", "viewer_stopped", "hidden"].includes(reason)) {
+        retries++; d.start().then(() => {}, () => { micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`); afterMic(""); }); return;
+      }
+      faceNote("", 0);
       if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(micWhy(reason));
+      else if (!stopAsked && !heard.trim() && started) micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`);
       const t = heard.trim(); heard = ""; $("text").value = "";
+      afterMic(t);
+    });
+    function afterMic(t) {
       if (t) handle(t);
       else if (presenting && started) present();          // opened the mic but said nothing: carry on
-    });
+      else if (type === "course" && courseOn && started) scheduleCourse(busy, curSlide, 2500);
+    }
     // Must run straight from the click or key press: nothing awaited first.
     const talk = () => {
       if (!started) return;
-      if (state !== "idle") { d.stop().catch(() => {}); return; }   // pressing again sends now
+      if (state !== "idle") {
+        // pressing again sends now; if the mic never reported stopping, the next press starts it afresh
+        if (!(stopAsked && performance.now() - stopAt > 1500)) { askStop(); return; }
+        state = "idle";
+      }
       stopSpeaking(); busy++; if (abort) abort.abort(); thinking = false;   // talking over Maya stops her
-      heard = "";
+      heard = ""; stopAsked = false; startAt = performance.now(); retries = 0;
       d.start().catch(e => { micNote(micWhy(e?.code || e?.message || "unknown", true)); });
     };
     mic.onclick = talk;
-    micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") d.stop().catch(() => {}); };
+    micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") askStop(); };
     talkFn = talk;
     document.addEventListener("keydown", e => {
       if (e.code !== "Space" || e.repeat || e.target.closest("input,textarea,button,dialog,a")) return;

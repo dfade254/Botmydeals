@@ -99,6 +99,7 @@ svg{flex:none}
 @keyframes dot{40%{opacity:1;transform:translateY(-3px)}}
 .overlayBtn{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);border:0;cursor:pointer;color:#fff;font:600 15px var(--body);background:rgba(10,12,18,.62);backdrop-filter:blur(10px);padding:12px 18px;border-radius:999px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 #face{cursor:pointer;-webkit-tap-highlight-color:transparent}#face.tapped::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 4px var(--accent,#fff);opacity:0;animation:tapRing .6s ease-out;pointer-events:none;z-index:5}@keyframes tapRing{0%{opacity:.9}100%{opacity:0}}
+.micNote{position:absolute;z-index:6;left:10px;right:10px;top:10px;padding:8px 12px;border-radius:12px;background:rgba(10,12,18,.78);color:#fff;font:600 14px/1.35 var(--body);backdrop-filter:blur(8px);text-align:center;pointer-events:none}
 .overlayBtn:hover{background:rgba(10,12,18,.8)}
 .play{width:76px;height:76px;padding:0;justify-content:center;border-radius:50%;background:rgba(255,255,255,.92);color:#0b0f14}
 .play:hover{background:#fff;transform:translate(-50%,-50%) scale(1.05)}
@@ -385,6 +386,7 @@ dialog textarea{min-height:90px;resize:vertical}
     <span class="state" id="stateTag" hidden></span>
     <span class="capsOnly" id="capsOnly" hidden title="Sound isn't available in this app. Claude's voice plays in Chrome or Edge on a computer.">Captions only</span>
     <div class="think" id="think" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="micNote" id="micNote" role="status" hidden></div>
     <div class="caps" id="caps" hidden aria-hidden="true"><span id="capText"></span></div>
     <button type="button" class="overlayBtn play" id="facePlay" aria-label="Start"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></button>
     <button type="button" class="overlayBtn" id="hear" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span id="hearLbl">Tap to hear Maya</span></button>
@@ -1831,7 +1833,13 @@ function start() {
 $("start").onclick = start;
 // Tapping the host always does something: before the start it starts; with a mic it listens;
 // without one it opens the question box and says why. A ring flashes so the tap shows.
-let talkFn = null;
+let talkFn = null, faceNoteT = null;
+// A short line on the host's picture: what the mic heard, or why it stopped. ms 0 = until replaced.
+function faceNote(msg, ms) {
+  const n = $("micNote"); clearTimeout(faceNoteT);
+  n.textContent = msg; n.hidden = !msg;
+  if (msg && ms) faceNoteT = setTimeout(() => { n.hidden = true; }, ms);
+}
 $("face").addEventListener("click", e => {
   if (e.target.closest("button")) return;
   const f = $("face"); f.classList.remove("tapped"); void f.offsetWidth; f.classList.add("tapped");
@@ -2058,7 +2066,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     let heard = "", state = "idle", quiet = null, noteT = null;
     // Says under the box why the mic stopped or didn't start, then puts the usual hint back.
     const micNote = msg => { const h = $("talkHint"), was = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
-      h.textContent = msg; h.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
+      h.textContent = msg; h.hidden = false; faceNote(msg, msg.length > 90 ? 12000 : 6000); clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
     // Plain words for why the mic stopped or never started. Blocked-mic notes stay up longer.
     const micWhy = (r, start) => ({
       not_granted: "The mic is blocked. Allow the microphone for this page (the icon by the address bar, or your phone's Settings), then tap " + bot.name + " again.",
@@ -2071,8 +2079,10 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       no_answer: "The browser didn't turn the mic on. Check it's allowed for this page, or type your question below.",
     }[r] || `The mic ${start ? "didn't start" : "stopped"} (${r}). Tap ${bot.name} to try again.`);
     const PAUSE_MS = 1300;              // this long without new words = you've finished
-    const showText = partial => { $("text").value = (heard + (partial ? " " + partial : "")).trim(); };
-    const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(() => d.stop().catch(() => {}), PAUSE_MS); };
+    const showText = partial => { const t = (heard + (partial ? " " + partial : "")).trim(); $("text").value = t; if (t) faceNote("“" + t + "”", 0); };
+    let stopAsked = false, stopAt = 0, startAt = 0, retries = 0;
+    const askStop = () => { stopAsked = true; stopAt = performance.now(); d.stop().catch(() => {}); };
+    const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(askStop, PAUSE_MS); };
     d.onPartial(({ text }) => { showText(text); armPause(); });
     d.onFinal(({ text }) => { heard = (heard + text).trim(); showText(""); armPause(); });
     d.onState(({ state: st, reason }) => {
@@ -2080,23 +2090,38 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       const on = st === "starting" || st === "listening";
       mic.classList.toggle("on", on); $("face").classList.toggle("listening", on);
       mic.setAttribute("aria-label", st === "listening" ? "Listening… press again to send" : st === "starting" ? "Starting the microphone…" : "Talk (Space)");
+      if (st === "listening") faceNote(heard ? "“" + heard + "”" : "Listening… go ahead", 0);
       if (st !== "idle") return;
       clearTimeout(quiet);
+      // Phones close the mic after a second of quiet. If it closed on its own before any words, open it again (twice at most).
+      if (!stopAsked && !heard.trim() && started && retries < 2 && performance.now() - startAt < 8000 && !["not_granted", "unavailable", "viewer_stopped", "hidden"].includes(reason)) {
+        retries++; d.start().then(() => {}, () => { micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`); afterMic(""); }); return;
+      }
+      faceNote("", 0);
       if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(micWhy(reason));
+      else if (!stopAsked && !heard.trim() && started) micNote(`I didn't catch that. Tap ${bot.name} and start talking right away.`);
       const t = heard.trim(); heard = ""; $("text").value = "";
+      afterMic(t);
+    });
+    function afterMic(t) {
       if (t) handle(t);
       else if (presenting && started) present();          // opened the mic but said nothing: carry on
-    });
+      else if (type === "course" && courseOn && started) scheduleCourse(busy, curSlide, 2500);
+    }
     // Must run straight from the click or key press: nothing awaited first.
     const talk = () => {
       if (!started) return;
-      if (state !== "idle") { d.stop().catch(() => {}); return; }   // pressing again sends now
+      if (state !== "idle") {
+        // pressing again sends now; if the mic never reported stopping, the next press starts it afresh
+        if (!(stopAsked && performance.now() - stopAt > 1500)) { askStop(); return; }
+        state = "idle";
+      }
       stopSpeaking(); busy++; if (abort) abort.abort(); thinking = false;   // talking over Maya stops her
-      heard = "";
+      heard = ""; stopAsked = false; startAt = performance.now(); retries = 0;
       d.start().catch(e => { micNote(micWhy(e?.code || e?.message || "unknown", true)); });
     };
     mic.onclick = talk;
-    micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") d.stop().catch(() => {}); };
+    micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") askStop(); };
     talkFn = talk;
     document.addEventListener("keydown", e => {
       if (e.code !== "Space" || e.repeat || e.target.closest("input,textarea,button,dialog,a")) return;
