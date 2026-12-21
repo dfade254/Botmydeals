@@ -2045,7 +2045,17 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     let heard = "", state = "idle", quiet = null, noteT = null;
     // Says under the box why the mic stopped or didn't start, then puts the usual hint back.
     const micNote = msg => { const h = $("talkHint"), was = `Press Space or tap ${bot.name}, then talk. It sends when you pause.`;
-      h.textContent = msg; clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, 7000); log("tool", msg); };
+      h.textContent = msg; h.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { h.textContent = was; }, msg.length > 90 ? 20000 : 7000); log("tool", msg); };
+    // Plain words for why the mic stopped or never started. Blocked-mic notes stay up longer.
+    const micWhy = (r, start) => ({
+      not_granted: "The mic is blocked. Allow the microphone for this page (the icon by the address bar, or your phone's Settings), then tap " + bot.name + " again.",
+      service_off: "Voice typing is off on this device. On iPhone turn on Settings → General → Keyboard → Enable Dictation (and Siri), then try again.",
+      unavailable: "Voice input isn't available here. Type your question, or use the mic on your keyboard.",
+      no_mic: "No microphone was found. Check that one is connected and not used by another app.",
+      no_speech: `I didn't hear anything. Tap ${bot.name} and start talking right away.`,
+      network: "Voice typing needs an internet connection. Check it and try again.",
+      busy: `The mic was still busy. Tap ${bot.name} again.`,
+    }[r] || `The mic ${start ? "didn't start" : "stopped"} (${r}). Tap ${bot.name} to try again.`);
     const PAUSE_MS = 1300;              // this long without new words = you've finished
     const showText = partial => { $("text").value = (heard + (partial ? " " + partial : "")).trim(); };
     const armPause = () => { clearTimeout(quiet); if (heard || $("text").value) quiet = setTimeout(() => d.stop().catch(() => {}), PAUSE_MS); };
@@ -2058,11 +2068,10 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       mic.setAttribute("aria-label", st === "listening" ? "Listening… press again to send" : st === "starting" ? "Starting the microphone…" : "Talk (Space)");
       if (st !== "idle") return;
       clearTimeout(quiet);
-      if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(`The mic stopped (${reason}). Tap ${bot.name} to try again.`);
+      if (reason && !["stopped", "completed", "viewer_stopped"].includes(reason) && !heard.trim()) micNote(micWhy(reason));
       const t = heard.trim(); heard = ""; $("text").value = "";
       if (t) handle(t);
       else if (presenting && started) present();          // opened the mic but said nothing: carry on
-      if (reason === "not_granted" || reason === "unavailable") { mic.hidden = true; $("talkHint").hidden = true; }
     });
     // Must run straight from the click or key press: nothing awaited first.
     const talk = () => {
@@ -2070,10 +2079,7 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
       if (state !== "idle") { d.stop().catch(() => {}); return; }   // pressing again sends now
       stopSpeaking(); busy++; if (abort) abort.abort(); thinking = false;   // talking over Maya stops her
       heard = "";
-      d.start().catch(e => {
-        if (e?.code === "not_granted" || e?.code === "unavailable") { mic.hidden = true; $("talkHint").hidden = true; return; }
-        micNote(`The mic didn't start (${e?.code || e?.message || "unknown"}). Tap ${bot.name} to try again.`);
-      });
+      d.start().catch(e => { micNote(micWhy(e?.code || e?.message || "unknown", true)); });
     };
     mic.onclick = talk;
     micStop = () => { heard = ""; clearTimeout(quiet); if (state !== "idle") d.stop().catch(() => {}); };
@@ -2108,12 +2114,17 @@ function makeDictation(serverStt) {
     async start() {
       if (state !== "idle") return;
       if (SR) {
-        rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+        // iPhone and iPad drop "continuous" listening, so there one phrase is one turn (it sends when you pause anyway).
+        rec = new SR(); rec.continuous = !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+        rec.interimResults = true; rec.lang = "en-US";
+        let why = "";
         rec.onstart = () => set("listening");
         rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) h.final({ text: r[0].transcript + " " }); else h.partial({ text: r[0].transcript }); } };
-        rec.onerror = e => { if (e.error === "not-allowed") set("idle", "not_granted"); };
-        rec.onend = () => { rec = null; if (state !== "idle") set("idle"); };
-        set("starting"); rec.start(); return;
+        rec.onerror = e => { why = { "not-allowed": "not_granted", "service-not-allowed": "service_off", "audio-capture": "no_mic", "no-speech": "no_speech", network: "network" }[e.error] || (e.error === "aborted" ? "" : e.error || ""); };
+        rec.onend = () => { rec = null; if (state !== "idle") set("idle", why); };
+        set("starting");
+        try { rec.start(); } catch (e) { rec = null; set("idle", "busy"); throw { code: "busy" }; }
+        return;
       }
       set("starting");
       let stream;
