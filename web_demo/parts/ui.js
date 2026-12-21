@@ -940,9 +940,9 @@ $("statsReset").onclick = () => { stats[type] = undefined; try { localStorage.se
     if (t.onSound) t.onSound(({ drawn, on }) => { platformSound = drawn; soundOn = on; if (on) voiceNote = ""; setStatus(); });
     setStatus();
   });
-  Promise.race([CAP.use("dictation").catch(() => null), new Promise(r => setTimeout(() => r(undefined), 4000))]).then(d => {
-    if (PREVIEW) return;
-    if (d === undefined) d = null;               // the app never answered: treat it as no mic                             // in the console's preview the console's Talk button listens
+  // No time limit: Claude's app can take a while to offer the mic, and a tap before then opens the question box.
+  CAP.use("dictation").catch(() => null).then(d => {
+    if (PREVIEW) return;                             // in the console's preview the console's Talk button listens
     if (!d) {                                        // no mic here: tapping the host opens the question box
       noMic = true; const h = $("talkHint");
       h.textContent = "Voice input isn't available here. Type your question, or use the mic on your keyboard."; h.hidden = false;
