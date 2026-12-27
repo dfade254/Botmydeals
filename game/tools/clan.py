@@ -1,0 +1,103 @@
+"""The Hollow Clan: ninja, oni and the shogun."""
+from body import *
+
+def shinobi(name, cloth, dark, accent, eye, tris=11500, scale=1., hat=False, fox=False, weapon='katana', boss=False, skin='#8d6248', scarf=2):
+    C = Char(name, skeleton(.19 if not boss else .21), tex=1024, scale=scale, tris=tris); F = Face()
+    F.poly([(-7, 1.7), (0, 1.3), (7, 1.7), (7, -1.2), (0, -1.6), (-7, -1.2)], skin)
+    for m in (1, -1): F.eye(m, glow=eye, tilt=.45, open=.55); F.brow(m, '#0e0a0c', -.3, .9, .8)
+    f = U(.03, ell((0, 1.768, -.014), (.084, .101, .104)), cap((-.036, 1.668, .03), (.036, 1.668, .03), .031), cap((-.012, 1.645, .06), (.012, 1.645, .06), .027), cap((0, 1.735, .09), (0, 1.7, .098), .012, .017), cap((0, 1.68, -.01), (0, 1.58, -.012), .07, .085))
+    def hp(c):
+        c.base(cloth); c.decal(F.im, (0, 1.735), (.22, .28), lim=.05); e = hexc(eye); c.em = np.where((np.abs(c.rgb - e).sum(1) < .12) & (c.z > .04), 1., 0)
+        q = c.y - 1.7 + np.abs(c.x) * .5; [c.line(np.where((c.y < 1.72) | (c.y > 1.76), np.mod(q + .02 * i, .045) - .022, 1), .0013) for i in (0,)]
+    C.add('head', f, (-.14, 1.54, -.15), (.14, 1.89, .15), hp, ['head', 'head', 'neck'], .005, 2.4, ink=.5, power=4, tex=1.9)
+    if fox:
+        mk = lambda P: np.maximum(U(.02, ell((0, 1.745, .035), (.088, .105, .085)), cap((0, 1.71, .1), (0, 1.69, .135), .03, .014), sym(cap((.05, 1.83, .05), (.075, 1.93, .03), .024, .003)))(P), .045 - P[:, 2] - .12 * np.clip(P[:, 1] - 1.8, 0, 1))
+        def mp(c): c.base('#eeeae0'); x, y = np.abs(c.x), c.y - 1.745; e = np.abs(y - (x - .036) * .55) - .008 * np.clip(1 - ((x - .037) / .024) ** 2, 0, 1); c.mix(e < 0, '#120c10'); c.mix((e < -.003), eye, 1.); c.line(e, .0015, accent); c.mix((np.abs(x - .062 - .25 * (y + .02)) < .004) * (np.abs(y + .035) < .022), accent); c.mix((np.abs(x - .05 - .25 * (y + .02)) < .003) * (np.abs(y + .04) < .018), accent); c.mix((np.hypot(x, y - .06) < .012), accent); c.mix((c.y > 1.86) * (c.N[:, 2] > .2) * (np.abs(x - .06) < .012), accent); c.mix((np.hypot(c.x, c.y - 1.692) < .009) * (c.z > .1), '#120c10')
+        C.add('fox', mk, (-.13, 1.62, .0), (.13, 1.96, .17), mp, 'head', .0048, 1.8, ink=.4, tex=1.9)
+    if hat: C.add('kasa', Sub(lambda P: np.maximum(np.abs(P[:, 1] - 1.93 + .42 * np.sqrt(P[:, 0] ** 2 + (P[:, 2] + .01) ** 2)) - .008, np.sqrt(P[:, 0] ** 2 + (P[:, 2] + .01) ** 2) - .27), lambda P: P[:, 1] - 0), (-.3, 1.78, -.31), (.3, 1.96, .29), lambda c: c.base('#b08a4e') and None or [c.line(np.mod(np.hypot(c.x, c.z + .01), .03) - .015, .002, '#5b421f'), c.line(np.mod(np.arctan2(c.x, c.z) * 6, 1) - .5, .03, '#7d5d2e'), c.mix(np.hypot(c.x, c.z) > .255, accent)] and None, 'head', .008, 1.2, ink=.4)
+    if not hat and not fox: C.add('plate', U(.004, box((0, 1.795, .092), (.045, .018, .008), .005, (-10, 0, 0))), (-.07, 1.76, .06), (.07, 1.83, .12), lambda c: c.base('#9ba3b4') and None or c.mix(np.abs(c.x + (c.y - 1.795) * .8) < .004, '#20222c') and None, 'head', .005, .4, metal=1)
+    C.add('hband', lambda P: np.maximum(np.maximum(ell((0, 1.79, -.012), (.094, .3, .114))(P), -ell((0, 1.79, -.012), (.07, .3, .09))(P)), np.abs(P[:, 1] - 1.795 - P[:, 2] * .1) - .014), (-.12, 1.74, -.15), (.12, 1.84, .14), accent, 'head', .006, .5, ink=.4)
+    ribbon(C, 'tail', accent, [(.015, 1.79, -.12), (.03, 1.72, -.24), (.05, 1.6, -.33), (.06, 1.45, -.36)], .018, 'head', stiff=.12)
+    def tp(c):
+        c.base(cloth); f_ = c.z > .0; d = c.x - (c.y - 1.12) * .42; c.mix(f_ * (np.abs(d) < .016) * (c.y < 1.5) * (c.x > -.03), accent); d2 = -c.x - (c.y - 1.12) * .42; c.mix(f_ * (np.abs(d2) < .016) * (c.x < -.0) * (c.y > 1.12), accent); c.line(np.where(f_, np.abs(d) - .016, 1), .002)
+        r = .0 + c.z * 0; m = (np.abs(c.x) < .1) & (c.y > 1.42) & f_ & (np.abs(c.x) < (c.y - 1.12) * .42 - .02); c.mix(m, '#1b1c22'); c.line(np.where(m, np.mod((c.x + c.y) * 1., .012) - .006, 1), .001, '#5d6272'); c.line(np.where(m, np.mod((c.x - c.y) * 1., .012) - .006, 1), .001, '#5d6272')
+        c.mix((np.abs(c.x) > .44) * 1., dark)
+    top(C, None, .022, (.085, .074, .056), .017, hem=.99, to=.8, paint=tp, tamp=.013, detail=1.5)
+    C.add('scarf', disp(U(.02, torus((0, 1.585, -.012), .088, .036, (1.05, 1, 1), (8, 0, 0)), torus((0, 1.555, -.0), .1, .032, (1.05, 1, 1), (-6, 0, 0))), lambda P: .009 * noise(P, 40, 2, 2)), (-.19, 1.48, -.19), (.19, 1.66, .17), accent, ['chest', 'neck'], .008, 1.1, power=3)
+    for i in range(scarf): ribbon(C, f'sc{i}', accent, [(.05 - .09 * i, 1.57, -.12), (.07 - .13 * i, 1.45, -.3), (.08 - .15 * i, 1.24, -.42 - .06 * i), (.09 - .16 * i, .98 - .1 * boss, -.5 - .06 * i)] + ([(.1 - .2 * i, .7, -.56)] if boss else []), .05 + .02 * boss, 'chest', stiff=.1, rows=9, taper=.1)
+    limb_ring(C, 'wrap', '#1f1f27' if not boss else '#3a3f4e', 'foreL', 'handL', .62, .06, .085, 'foreL', True, detail=1, paint=lambda c: c.base(dark) and None or c.line(np.mod((c.y + np.abs(c.x) * .4) * 1., .022) - .011, .002) and None, metal=.5 if boss else 0); fist(C, '#191920', 'LR', 1.05)
+    b = U(.03, torso(1, .024), ell((0, 1.0, -.008), (.15, .1, .112))); belt(C, accent, b, 1.035, .034, .012, bones=['hips', 'spine']); ribbon(C, 'obi', accent, [(.1, 1.02, .13), (.12, .86, .18), (.13, .7, .18)], .03, stiff=.3, rows=5)
+    if not boss: C.add('pouch', box((-.1, .97, -.13), (.05, .045, .025), .012), (-.17, .9, -.18), (-.03, 1.04, -.08), dark, 'hips', .007, .3)
+    pants(C, None, (.11, .115, .098, .056), .026, .16, n=5, paint=lambda c: c.base(cloth if not boss else dark) and None or c.mix(np.clip((.5 - c.y) * 5, 0, 1) * .5, dark) and None, detail=1.3)
+    limb_ring(C, 'shin', dark, 'shinL', 'footL', .72, .072, .1, 'shinL', True, detail=1, paint=lambda c: c.base(dark) and None or [c.line(np.mod(c.y, .035) - .017, .0025), c.mix((c.N[:, 2] > .6) * (c.z > .03) * .8, '#6b7284')] and None, metal=.4); shoes(C, dark, '#17171d', '#121217', '#24242d', '#17171d', accent, 1.0, high=False)
+    if weapon == 'katana': blade(C, 'R', .82, col='#aab2c4', guard=accent); C.add('saya', cap((-.2, 1.04, .1), (-.24, .82, -.62), .018), (-.3, .76, -.68), (-.14, 1.1, .16), dark, 'hips', .008, .5)
+    if weapon == 'twin': blade(C, 'R', .8, col='#aab2c4', guard=accent); blade(C, 'L', .8, col='#aab2c4', guard=accent)
+    if weapon == 'short': blade(C, 'R', .46, .02, col='#c6ccd8', guard=accent); blade(C, 'L', .46, .02, col='#c6ccd8', guard=accent)
+    if weapon == 'kunai': blade(C, 'R', .17, .024, col='#9aa3b4', guard=dark, curve=0., thick=.007)
+    if boss:
+        for i in range(3): C.add(f'sode{i}', armloc(C, 'L', lambda P, i=i: np.maximum(np.maximum(np.abs(np.sqrt((P[:, 2] - .02) ** 2 + P[:, 1] ** 2) - .125 - i * .008) - .008, P[:, 2] + .0), np.abs(P[:, 0] - .02 - i * .075) - .046), 'arm'), *bb(V(*C.J['armL']) + FL[0] * (.04 + i * .07), .19), lambda c: c.base('#3a3f50') and None or [c.mix(np.abs(np.mod(np.arctan2(c.z, c.x - .3) * 6, 1) - .5) < .06, accent)] and None, 'armL', .0075, .8, True, metal=.8)
+        C.add('men', lambda P: np.maximum(U(.012, ell((0, 1.68, .02), (.09, .075, .098)), cap((-.02, 1.7, .1), (.02, 1.7, .1), .018), sym(cap((.045, 1.655, .09), (.055, 1.69, .115), .009, .003)))(P), np.maximum(P[:, 1] - 1.722 + .1 * np.abs(P[:, 0]), -P[:, 2] + .0)), (-.12, 1.58, -.02), (.12, 1.75, .15), lambda c: c.base('#8c1f24') and None or [c.mix((np.abs(c.y - 1.672) < .011) * (np.abs(c.x) < .045), '#0b0608'), c.mix((np.abs(c.y - 1.672) < .009) * (np.abs(c.x) < .043) * (np.mod(c.x, .014) > .003), '#e9dcb8'), c.line(np.abs(c.x) - .055 - (c.y - 1.67) * .4, .0018)] and None, 'head', .005, 1.3, metal=.7, ink=.5, tex=1.7)
+        C.add('horn', sym(chain([(.045, 1.83, .06), (.085, 1.9, .075), (.085, 1.98, .05)], [.017, .012, .002], .005)), (-.13, 1.79, .0), (.13, 2.01, .12), '#d8cba6', 'head', .006, .6)
+        C.add('cuir', lambda P: np.maximum(pecs(.17, 1.47, 1.2, .112, .045)(P), 0 * P[:, 0] - 1), (-.21, 1.17, -.0), (.21, 1.52, .2), lambda c: c.base('#353a4a') and None or [c.line(np.mod(c.y, .05) - .025, .003), c.mix((np.abs(np.mod(c.y, .05) - .04) < .005) * (np.mod(c.x, .03) > .012), accent)] and None, ['chest', 'spine'], .008, 1.2, metal=.8)
+    return C
+
+def oni(name, skin, dark, mane, cloth, scale, tris=13000, boss=False):
+    J = skeleton(.27, .125, .33, .3, hand=.11); C = Char(name, J, tex=1024 if not boss else 2048, scale=scale, tris=tris); F = Face(); DK = '#1c0c10'
+    for m in (1, -1): F.eye(m, glow='#ffe14a', tilt=.55, open=.6); F.poly([(m * a, b) for a, b in ((.6, .5), (2.4, 1.3), (5.6, 3.2), (6, 1.8), (3, .55), (1, -.2))], DK)
+    F.nose(DK); F.poly([(-3.8, -4.0), (-1.5, -4.5), (0, -4.3), (1.5, -4.5), (3.8, -4.0), (3.2, -6.4), (0, -6.9), (-3.2, -6.4)], '#14070a')
+    for i in range(-4, 5): F.poly([(i * .72 - .34, -4.5), (i * .72 + .34, -4.5), (i * .72, -5.35)], '#efe3c0', False); F.poly([(i * .72 - .34, -6.5), (i * .72 + .34, -6.5), (i * .72, -5.6)], '#efe3c0', False)
+    F.ss([(1.6, -2.2), (3.6, -3.0), (4.8, -5.4)], .3, DK); F.stroke([(-1.4, 1.7), (0, 1.2), (1.4, 1.7)], .3, DK); F.stroke([(-1.8, 2.8), (0, 2.3), (1.8, 2.8)], .26, DK)
+    head(C, skin, F, 1.22, paint=lambda c: setattr(c, 'em', np.where((c.rgb[:, 0] > .9) & (c.rgb[:, 1] > .75) & (c.rgb[:, 2] < .5), 1., 0.)))
+    C.add('tusk', sym(chain([(.026, 1.665, .085), (.036, 1.69, .115), (.036, 1.72, .118)], [.009, .008, .002], .003)), (-.06, 1.64, .06), (.06, 1.74, .14), '#efe3c0', 'head', .004, .5)
+    L = 1.45 if boss else 1.; C.add('horns', sym(chain([(.045, 1.82, .05), (.075 + .02 * L, 1.88, .075), (.08 + .05 * (L - .6), 1.9 + .09 * L, .07), (.07 + .02 * L, 1.9 + .17 * L, .04)], [.024, .02, .014, .002], .008)), (-.2, 1.77, -.02), (.2, 2.2, .14), lambda c: c.base('#d9cba0') and None or c.line(np.mod(c.y, .022) - .011, .002) and None, 'head', .006, 1.1)
+    rng = np.random.default_rng(2); M = []
+    for i in range(26): a = rng.uniform(.75, 2 * math.pi - .75); h = rng.uniform(0, 1); d = (math.sin(a), .55 - 1.2 * h, math.cos(a) - .45); M.append(((math.sin(a) * .07, .07 - .16 * h, math.cos(a) * .08 - .01), d, rng.uniform(.13, .24), .034))
+    spikes(C, mane, M, cap_=True, detail=2)
+    body = U(.05, torso(1.36, .03), ell((0, 1.4, .0), (.26, .15, .165)), ell((0, 1.14, .03), (.2, .17, .165)), sym(ell((.11, 1.4, .095), (.125, .085, .07))), sym(cap((.19, 1.52, -.03), (.05, 1.6, -.04), .07, .06)))
+    a, f, h = (V(*J[k]) for k in ('armL', 'foreL', 'handL')); u = FL[0]
+    arm = U(.03, ell(tuple(a + u * .05), (.12, .12, .115)), cap(a, f, .085, .075), ell(tuple(a + u * .18 + V(0, 0, .03)), (.095, .095, .085)), cap(f, f + u * .12, .08, .085), cap(f + u * .12, h, .085, .055)); sk = U(.045, body, sym(arm))
+    def bp(c):
+        c.base(skin); f_ = c.z > .05; c.mix(np.clip((c.y - 1.45) * 5, 0, 1) * .2, '#ffffff'); c.line(np.where(f_ & (c.y > 1.0) & (np.abs(c.x) < .1), c.x, 1), .004, DK); c.line(np.where(f_ & (np.abs(c.x) < .22) & (np.abs(c.x) > .012), c.y - 1.33 - .6 * (np.abs(c.x) - .1) ** 2 * 6, 1), .005, DK)
+        for y in (1.24, 1.16): c.line(np.where(f_ & (np.abs(c.x) < .1), c.y - y - .3 * np.abs(c.x), 1), .0035, DK)
+        w = np.abs(np.sin(c.y * 40 + 3 * np.sin(np.abs(c.x) * 14))); c.mix((np.abs(c.x) > .27) * (np.abs(c.x) < .5) * (w < .14), dark); c.mix((c.z < -.05) * (np.abs(np.sin(np.hypot(c.x, c.y - 1.35) * 45)) < .15) * (np.hypot(c.x, c.y - 1.35) < .2), dark)
+    C.add('body', sk, (-.8, .95, -.3), (.8, 1.72, .32), bp, ['hips'] + ARMB, .0105, 2, power=5, ink=.8)
+    fist(C, skin, 'LR', 1.5, nails=DK); limb_ring(C, 'wrist', '#2a2430', 'foreL', 'handL', .72, .082, .07, 'foreL', True, detail=.9, paint=lambda c: c.base('#4a4453') and None or c.line(np.mod(c.y, .03) - .015, .003) and None, metal=.7)
+    b = U(.04, body, ell((0, 1.0, .0), (.2, .1, .16))); C.add('rope', U(.004, *[torus((0, 1.0, .005), .205, .034, (1.02, 1, .84), (4 * i, 0, 3 * i)) for i in (-1, 1)]), (-.28, .9, -.25), (.28, 1.09, .25), lambda c: c.base('#d8c48c') and None or c.line(np.mod(np.arctan2(c.x, c.z) * 5 + c.y * 25, 1) - .5, .06, '#6e5a2c') and None, 'hips', .009, 1.2)
+    ribbon(C, 'tab', cloth, [(0, .99, .2), (0, .8, .22), (0, .6, .22), (0, .42, .21)], .13, taper=.1, paint=lambda c: c.mix(np.abs(np.hypot((c.st[:, 1] - .5) * 1.0, (c.st[:, 0] - .55) * 1.6) - .27) < .05, '#e9dcb8') and None); ribbon(C, 'tabb', cloth, [(0, .99, -.2), (0, .8, -.24), (0, .6, -.25), (0, .42, -.24)], .14, taper=.1)
+    pants(C, None, (.142, .14, .12, .07), .034, .17, n=5, paint=lambda c: c.base(dark) and None or c.mix(np.abs(np.mod(c.x * 9 + c.y * 5, 1) - .5) < .08, '#000000') and None, detail=1.4); limb_ring(C, 'shin', '#5a4a3a', 'shinL', 'footL', .75, .083, .08, 'shinL', True, paint=lambda c: c.base('#cbb98c') and None or c.line(np.mod(c.y, .028) - .014, .003, '#6e5a2c') and None, detail=.8); shoes(C, '#2a1c1e', '#1c1214', '#1a1012', '#7a5a34', '#c9b37c', '#c9b37c', 1.3, high=False)
+    k = 1.55; o, Fr = arm_frame(C, 'R')
+    st = [ell((.066 + .062 * math.cos(q), v, .028 + .062 * math.sin(q)), (.016, .016, .016)) for i, v in enumerate(np.linspace(.3, .72, 6)) for q in np.linspace(0, 6.28, 6, endpoint=False) + i * .5]
+    C.add('kanabo', loc(o, Fr, lambda P: U(.004, cap((.066, -.16, .028), (.066, .1, .028), .017), cap((.066, .1, .028), (.066, .78, .028), .022, .062), ell((.066, -.17, .028), (.026, .026, .026)), *st)(P / k) * k), V(*o) + V(-.32, -.35, -.36), V(*o) + V(.25, .22, 1.42), lambda c: c.base('#2f2b36') and None or [c.mix(np.hypot(((c.P - V(*o)) @ Fr.T / k)[:, 0] - .066, ((c.P - V(*o)) @ Fr.T / k)[:, 2] - .028) > .067, '#c9a04a' if boss else '#8b8f9c'), c.mix(((c.P - V(*o)) @ Fr.T / k)[:, 1] < .09, '#8c2a22')] and None, 'weapR', .0115, 2, metal=.8, ink=.7); C.meta['tipR'] = [.066 * k, .8 * k, .028 * k]
+    if boss:
+        C.add('pauld', loc(a, FL, Sub(U(.01, ell((.03, 0, -.05), (.17, .17, .13)), *[cap((x, y, -.15), (x * 1.3, y * 1.5, -.27), .026, .002) for x, y in ((.02, 0), (.09, .06), (.09, -.06))]), ell((.05, 0, .02), (.17, .15, .13)))), *bb(a, .32), lambda c: c.base('#3b3d4c') and None or c.line(np.mod(c.y, .07) - .035, .004) and None, 'armL', .011, 1.6, True, metal=1)
+        beads(C, 'skulls', '#e4dcc4', [(-.2, 1.56, .06), (-.17, 1.4, .2), (0, 1.27, .245), (.17, 1.4, .2), (.2, 1.56, .06)], .037, ['chest', 'spine'], 11, detail=.6, paint=lambda c: c.base('#e4dcc4') and None or c.mix(noise(c.P, 90, 3, 1) > .45, '#120a0c') and None)
+    return C
+
+def shogun():
+    J = skeleton(.235, .11, .31, .28); C = Char('mujin', J, tex=2048, scale=1.42, tris=21000); R, K, G = '#8f1d22', '#1a181f', '#d6a640'; F = Face()
+    F.poly([(-9, 6), (9, 6), (9, -9), (-9, -9)], '#0c090d', False); 
+    for m in (1, -1): F.eye(m, glow='#ff7a22', tilt=.6, open=.7)
+    head(C, '#0c090d', F, 1.1, ears=False, paint=lambda c: setattr(c, 'em', np.where((c.rgb[:, 0] > .8) & (c.z > .04), 1., 0.)))
+    men = lambda P: np.maximum(U(.012, ell((0, 1.685, .02), (.098, .085, .102)), cap((0, 1.735, .1), (0, 1.7, .125), .012, .02), sym(cap((.03, 1.665, .105), (.036, 1.7, .128), .011, .003)), cap((0, 1.62, .07), (0, 1.55, .09), .028, .008)), 0)(P) if False else np.maximum(U(.012, ell((0, 1.685, .02), (.098, .085, .102)), cap((0, 1.735, .1), (0, 1.7, .125), .012, .02), sym(cap((.03, 1.665, .105), (.036, 1.7, .128), .011, .003)), cap((0, 1.62, .07), (0, 1.55, .09), .028, .008))(P), np.maximum(P[:, 1] - 1.722 - .12 * np.clip(.03 - np.abs(P[:, 0]), 0, 1), -P[:, 2] - .01))
+    def mp(c): c.base(R); t = (np.abs(c.y - 1.672 - np.abs(c.x) * .2) < .015) * (np.abs(c.x) < .058) * (c.z > .06); c.mix(t, '#0b0608'); c.mix(t * (np.abs(c.y - 1.672 - np.abs(c.x) * .2) < .012) * (np.mod(c.x, .016) > .0035), '#f0e2b8'); [c.line(np.where(c.z > .05, np.abs(c.x) - k - (c.y - 1.67) * .5, 1), .002) for k in (.066, .078)]; c.mix(c.y < 1.62, '#e9e4d8'); c.mix((np.abs(np.abs(c.x) - .05) < .012) * (np.abs(c.y - 1.71) < .005), G)
+    C.add('men', men, (-.13, 1.52, -.03), (.13, 1.79, .16), mp, 'head', .005, 1.6, metal=.7, ink=.6, tex=1.7)
+    kab = U(.006, Sub(ell((0, 1.79, -.015), (.125, .125, .138)), ell((0, 1.73, .1), (.1, .055, .1)), .01), *[lambda P, i=i: np.maximum(np.maximum(np.abs(np.sqrt(P[:, 0] ** 2 + (P[:, 2] + .015) ** 2) - (.13 + i * .035) - .55 * np.clip(1.76 - i * .035 - P[:, 1], 0, 1)) - .008, np.abs(P[:, 1] - 1.735 + i * .038) - .024), P[:, 2] - .04 - .0 * i) for i in range(3)])
+    def kp(c): c.base('#2a2631'); a = np.arctan2(c.x, c.z + .015); c.line(np.where(c.y > 1.8, np.mod(a * 3, 1) - .5, 1), .03, G); c.mix((c.y < 1.765) * 1., R); c.line(np.where(c.y < 1.77, np.mod(a * 9, 1) - .5, 1), .12, G); c.line(np.where(c.y < 1.77, np.mod(c.y, .038) - .012, 1), .003); c.mix((np.abs(c.y - 1.785) < .01) * (c.z > .05), G)
+    C.add('kabuto', Sub(kab, cap((0, 1.5, -.01), (0, 1.75, -.01), .092)), (-.3, 1.6, -.32), (.3, 1.94, .16), kp, 'head', .007, 2.2, metal=.9, tex=1.3)
+    C.add('kuwa', U(.006, sym(chain([(.02, 1.83, .125), (.09, 1.9, .14), (.17, 2.03, .11), (.17, 2.18, .06)], [.014, .017, .013, .002], .01)), ell((0, 1.84, .13), (.034, .034, .012))), (-.22, 1.79, .02), (.22, 2.21, .17), lambda c: c.base(G) and None or c.mix(np.hypot(c.x, c.y - 1.84) < .02, '#ff5a22', 1.) and None, 'head', .006, 1.3, metal=1)
+    top(C, None, .02, (.095, .085, .07), .016, hem=1.0, to=.9, paint=lambda c: c.base('#2b1c26') and None or c.mix(np.abs(np.mod(c.x * 12 + c.y * 9, 1) - .5) < .06, G) and None, detail=1)
+    do = U(.02, pecs(.2, 1.48, 1.18, .13, .05), torso(1.12, .034)); do = Sub(Sub(do, lambda P: P[:, 1] - 1.03), lambda P: 1.5 - P[:, 1])
+    def dp(c): c.base(R); y = np.mod(c.y, .058); c.line(y, .005); c.mix((y > .038) * (np.mod(c.x + (c.y // .058) * .011, .022) > .009), G); c.mix((c.y > 1.4) * 1., '#2a2631'); c.line(c.y - 1.4, .004, G); r = np.hypot(c.x, c.y - 1.31) * (c.z > 0) + (c.z <= 0); c.mix(r < .052, '#15131a'); c.line(r - .052, .005, G); c.mix((np.hypot(c.x - .014, c.y - 1.318) < .014) + (np.hypot(c.x + .014, c.y - 1.318) < .014) + ((np.abs(c.x) < .014) * (np.abs(c.y - 1.294) < .012)) > 0, G)
+    C.add('do', do, (-.32, .99, -.25), (.32, 1.54, .26), dp, ['spine', 'chest'], .009, 1.8, metal=.8)
+    for i in range(4): C.add(f'sode{i}', armloc(C, 'L', lambda P, i=i: np.maximum(np.maximum(np.abs(np.sqrt((P[:, 2] - .06) ** 2 + (P[:, 1] * .8) ** 2) - .175 - i * .012) - .009, P[:, 2] + .03), np.abs(P[:, 0] + .03 - i * .068) - .044), 'arm'), *bb(V(*J['armL']) + FL[0] * (i * .068 - .02), .27), lambda c: c.base(R) and None or [c.mix(np.abs(np.mod(c.z, .03) - .015) < .006, G), c.mix(np.abs(c.z) > .165, K)] and None, 'armL', .009, .9, True, metal=.8)
+    limb_ring(C, 'kote', K, 'foreL', 'handL', .5, .076, .11, 'foreL', True, detail=1.2, paint=lambda c: c.base('#2a2631') and None or [c.line(np.mod(c.y, .04) - .02, .003), c.mix((c.z > .045) * (np.abs(np.mod(c.y, .04) - .03) < .005), G)] and None, metal=.9); fist(C, '#191820', 'LR', 1.2)
+    coat(C, 'haori', '#2a1a2a', '#6d1518', 1.06, .12, 62, (.185, .15), (.42, .5), rows=13, cols=26, waves=5, wamp=.026, ragged=.07, seed=4, tail=.1, paint=lambda c, u, t: c.mix(np.clip((t - .7 - .1 * np.sin(u * 60)) * 8, 0, 1), '#c8361c', .5))
+    for i, p in enumerate((0, 50, -50, 100, -100)): r = math.radians(p); ribbon(C, f'kz{i}', R, [(math.sin(r) * .17, 1.04, math.cos(r) * .15), (math.sin(r) * .215, .92, math.cos(r) * .2), (math.sin(r) * .25, .8, math.cos(r) * .235), (math.sin(r) * .27, .68, math.cos(r) * .25)], .078, side=(math.cos(r), 0, -math.sin(r)), stiff=.7, rows=9, thick=.008, taper=-.15, paint=lambda c: [c.mix(np.mod(c.st[:, 0] * 5, 1) > .72, G), c.line(np.mod(c.st[:, 0] * 5, 1) - .5 + .5, .05)] and None)
+    belt(C, G, U(.03, torso(1.1, .045)), 1.05, .02, .01, bones=['hips', 'spine']); pants(C, None, (.13, .135, .125, .066), .03, .16, n=5, paint=lambda c: c.base('#241a2c') and None or c.mix(np.abs(np.mod(c.y * 9 + np.abs(c.x) * 6, 1) - .5) < .05, G) and None)
+    limb_ring(C, 'sune', K, 'shinL', 'footL', .62, .09, .13, 'shinL', True, detail=1.2, paint=lambda c: c.base('#2a2631') and None or [c.mix(np.abs(np.mod(np.arctan2(np.abs(c.x) - .15, c.z) * 2.5, 1) - .5) < .08, G)] and None, metal=.9); shoes(C, '#201c26', K, '#121015', '#3a2f22', G, G, 1.15, high=False)
+    blade(C, 'R', 1.15, .024, col='#3a2024', edge='#ff8a2a', guard=G, grip='#3a1418', em=1., curve=.09, thick=.006); C.meta['banner'] = 1
+    return C
+
+CLAN = dict(
+    shade=lambda: shinobi('shade', '#3a3f63', '#22243a', '#8a5cff', '#e9ddff'), kunai=lambda: shinobi('kunai', '#5a2630', '#2c1418', '#d9a441', '#ffe08a', hat=True, weapon='kunai', scarf=1), fang=lambda: shinobi('fang', '#c9ccd8', '#3c4152', '#e0383e', '#ff4a44', fox=True, weapon='short'),
+    brute=lambda: oni('brute', '#a83a30', '#2b2030', '#e9e2d2', '#3b2f63', 1.32), kuro=lambda: shinobi('kuro', '#2b2c39', '#191a24', '#c5202c', '#ff3b30', 19000, 1.16, weapon='twin', boss=True), gozu=lambda: oni('gozu', '#4f8f95', '#1f2436', '#1b1520', '#a02a2a', 2.05, 19000, True), mujin=shogun)

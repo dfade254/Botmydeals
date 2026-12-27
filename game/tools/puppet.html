@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block}</style><script type=importmap>{"imports":{"three":"../vendor/three.module.min.js"}}</script><script type=module>
+import * as T from 'three';import {loadPuppet,Puppet} from '../js/puppet.js';import * as M from '../js/moves2d.js';
+const q=new URLSearchParams(location.search),r=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});r.outputColorSpace=T.LinearSRGBColorSpace;r.setSize(innerWidth,innerHeight);r.setClearColor('#6d7b93');document.body.append(r.domElement);
+const s=new T.Scene(),rows=q.get('c').split(','),F=q.get('p').split(','),n=F.length,w=2.35,h=2.45,c=new T.OrthographicCamera(0,w*n,h*rows.length,0,-9,9);
+for(let j=0;j<rows.length;j++){const a=await loadPuppet(rows[j],'../assets/fighters/');F.forEach((k,i)=>{const p=new Puppet(a,1.95);let pose={},o={};if(k[0]=='r')pose=M.run(+k.slice(1)*6.283);else if(k[0]=='m'){const cl=M.MOVES[rows[j]][+k[1]];pose=M.sample(cl,cl.d*+k.slice(2),p.art)}else if(k=='jump'){pose=M.JUMP}else if(k=='hit')pose=M.sample(M.HIT,.1,p.art);p.root.position.set(w*(i+.5),h*(rows.length-1-j)+.12,0);p.px=p.root.position.x;p.cur={};p.t=0;p.update(0,pose,o);s.add(p.root)})}
+r.render(s,c);document.title='ok';</script>

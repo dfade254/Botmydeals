@@ -1,0 +1,3 @@
+# Character artwork is kept out of this public repository; rebuild with tools/cutout.py and tools/rig2d.py
+assets/
+__pycache__/

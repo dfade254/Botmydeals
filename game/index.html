@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Eight Devils: character test arena</title>
+<meta name="claude:search" content="A playable test arena for the anime action game Eight Devils. Pick any of eight fighters, cut directly from their original artwork, and run, jump, attack and shoot against a sparring partner.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="css/arena.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head>
+<body><canvas id="view" aria-label="Fight view"></canvas>
+<header><div id="who"><b id="name"></b><i><s id="hp"></s></i></div><div id="combo" aria-live="off"></div><div id="foe"><b id="fname"></b><i><s id="fhp"></s></i></div></header>
+<div id="move"><button data-k="left" aria-label="Move left">◀</button><button data-k="right" aria-label="Move right">▶</button></div>
+<div id="act"><button data-k="jump">Jump</button><button data-k="special">Special</button><button data-k="attack" class="big">Attack</button></div>
+<nav id="pick" aria-label="Choose a fighter"></nav>
+<p id="load">Loading fighters…</p>
+<script type="module" src="js/arena.js"></script></body></html>
