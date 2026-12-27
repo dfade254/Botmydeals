@@ -44,7 +44,7 @@ def build(k, src, out):
         if n in own: keep |= own[n] & disc(d[n][0], 62)
     if behind_legs:
         for n in 'FK': keep |= own[n] & (disc(d[n][0], 120) | disc(d['hip'], 130))
-    hole = (poly(d['body'], (H, W)) > 0) & ~body & ~keep; clean = np.where(body | keep, al, 0).astype(np.uint8); rgbB = paint(rgb, clean, hole | (body & (al < 200))); aB = np.where(hole, 255, clean).astype(np.uint8); c_, lb, st, _ = cv2.connectedComponentsWithStats((aB > 0).astype(np.uint8)); aB[np.isin(lb, [i for i in range(1, c_) if st[i, 4] < 2500])] = 0; L['body'] = (rgbB, aB)
+    hole = (poly(d['body'], (H, W)) > 0) & ~body & ~keep; clean = np.where(body | keep, al, 0).astype(np.uint8); rgbB = paint(rgb, clean, hole | (body & (al < 200))); aB = np.where(hole, 255, clean).astype(np.uint8); c_, lb, st, _ = cv2.connectedComponentsWithStats((aB > 0).astype(np.uint8)); aB[np.isin(lb, [i for i in range(1, c_) if st[i, 4] < (14000 if k == 'hellchain' else 2500)])] = 0; L['body'] = (rgbB, aB)
     for n in own:
         m = own[n]; a = np.where(m, al, 0).astype(np.uint8); c = rgb
         grow = (cv2.dilate(m.astype(np.uint8), E(5)) > 0) & solid & ~m & ~taken  # overlap so no hairline shows at the cut
