@@ -6,10 +6,10 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head>
 <body><canvas id="view" aria-label="Fight view"></canvas>
 <header><div><b id="name"></b><i><s id="hp"></s></i><i class="en"><s id="en"></s></i></div><div id="foe"><b id="fname"></b><i><s id="fhp"></s></i></div></header>
-<div id="opt"><button id="dummy" aria-pressed="false">Rival: fights</button><button id="snd" aria-pressed="true">Sound on</button></div>
+<div id="opt"><button id="who" aria-haspopup="dialog">Fighters</button><button id="dummy" aria-pressed="false">Rival: fights</button><button id="snd" aria-pressed="true">Sound on</button></div>
 <div id="combo"><span id="hits">0</span> <small id="hitw">HITS!</small><em id="rank"></em></div><div id="ban" role="status"></div>
 <div id="pad" role="group" aria-label="Move pad: slide left or right, double tap to dash"><u id="knob"></u></div>
 <div id="act"><button data-k="power" id="bp">Power</button><button data-k="special" id="bs">Special</button><button data-k="jump">Jump</button><button data-k="dash">Dash</button><button data-k="attack" class="big">Attack</button></div>
-<nav id="pick" aria-label="Choose a fighter"></nav>
+<div id="sel" role="dialog" aria-modal="true" aria-labelledby="selh"><div><h1 id="selh">Choose your fighter</h1><button id="back" hidden>Back to fight</button></div><nav id="pick"></nav></div>
 <p id="load">Loading fighters…</p>
 <script type="module" src="js/arena.js"></script></body></html>
