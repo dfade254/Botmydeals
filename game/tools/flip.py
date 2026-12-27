@@ -10,7 +10,10 @@ FILL = {'dash_054': [[(66,135),(85,118),(115,122),(190,118),(275,105),(300,140),
 # per fighter: frames used, where the soles end (fraction of height), which frames give the standing height, frames stored smaller
 CFG = {'volt': dict(use=dict(fist='0 2 4 6 9 12 15 17 18 19 20 21 23 31 43 47 49 51 53 55 57 81 84 87 90 93', dash='12 14 16 19 20 22 23 25 26 27 29 30 32 49 50 51 52 53 54 57 75 79', gun='13 15 17 33 37 41 45 49 85 92'), sole=.959, low=.915, fade=.95, stand=('fist_000', 'fist_002', 'fist_004'), small=()),
   'titan': dict(use=dict(idle='0 16 32 48 64 80', punch='16 19 20 21 22 23 24 26 28 30 37 60 64', cannon='7 8 9 10 11 13 15 20 29 37 41 43 60 65 69', dash='12 18 20 21 22 23 24 25 27 37 46 49 51 54 58 62 64 66', slam='4 19 20 22 23 24 25 27 29 33 41 64 68', power='25 27 29 31 46 51 54 58 66 75 79 83 87'), sole=.985, low=.955, fade=.985, stand=('idle_000', 'idle_016', 'idle_032'), small=('power', 'cannon_01', 'cannon_02', 'cannon_03')),
-  'saffron': dict(use=dict(idle='0 16 32 48 64 80', palm='8 9 10 11 12 13 14 15 17 20 22 24 26 28 29 32 34 36 37 38 39 40 44 60 64 67 70 74 78', kick='21 23 25 27 30 33 34 35 37 44 50 58 62 64 68 72', dash='14 18 22 27 29 30 31 33 36 40 44 48 52 56 66 70 72 74', parry='10 11 13 15 17 19 21 23 25 26 27 32 48', power='20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 50 52 54 56 58 60 64 70 78'), sole=.995, low=.965, fade=1.02, stand=('idle_000', 'idle_016', 'idle_032'), small=('power',), k=(.4, .5), ink=1, still={'power': 'power_020.png'})}[name]
+  'saffron': dict(use=dict(idle='0 16 32 48 64 80', palm='8 9 10 11 12 13 14 15 17 20 22 24 26 28 29 32 34 36 37 38 39 40 44 60 64 67 70 74 78', kick='21 23 25 27 30 33 34 35 37 44 50 58 62 64 68 72', dash='14 18 22 27 29 30 31 33 36 40 44 48 52 56 66 70 72 74', parry='10 11 13 15 17 19 21 23 25 26 27 32 48', power='20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 50 52 54 56 58 60 64 70 78'), sole=.995, low=.965, fade=1.02, stand=('idle_000', 'idle_016', 'idle_032'), small=('power',), k=(.4, .5), ink=1, still={'power': 'power_020.png'}),
+  # hue: which channel the drawn effects are bright in, weak/strong level, close: radius that fills gaps in them; plain: poses taken from another clip without its effects
+  'zombi': dict(use=dict(idle='0 16 32 48 64 80', dash='16 20 36 38 40 42 44 46 48 50 52 54 56', snipe='10 12 16 24 28 32 38 40 42 44 46 48 50 54 60', hop='24 46 48 50 52', butt='10 12 25 26 27 28 29 30 32 36 42 58', power='4 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 40 44 48 52 54 56 60 64 68 72', shoot='18 26 28 29 30 32 33 34 36 41 60'), plain=dict(hop='dash'), sole=.99, low=.97, fade=1.02, stand=('idle_000', 'idle_016', 'idle_032'), small=('power',), k=(.4, .5), ink=2, weak=138, strong=168, close={}, clear=dict(dash=(0, .3, .66, 1), hop=(0, 1, 0, 1)), floor=dict(_=.93)),
+  'mortis': dict(use=dict(idle='0 3 6 9 12 15 18 21 24', dash='17 18 19 20 21 22 23 24 28 32 36 40 44 48 52', palm='11 12 13 14 15 16 18 20 24 28 30 31 32 34 51 52 53 54 55 56 58', hop='20 26 28 72 74 76 80', fire='8 12 14 16 18 20 24 28 36 44 52 56 60 64 68 72 76 80', kick='26 28 29 30 31 32 36 40 44 52 60 68 72', skull='8 12 14 16 18 20 24 28 32 36 40 44 48 52 56', wave='6 8 10 11 12 13 14 15 16 18 20 24 28 32 36 40 44 48 52 88'), plain=dict(hop='kick'), sole=.995, low=.97, fade=1.02, stand=('idle_000', 'idle_012', 'idle_024'), small=('wave',), k=(.4, .5), ink=1, weak=112, strong=160, close=dict(skull=12, wave=15), clear=dict(hop=(0, 1, 0, 1)), floor=dict(_=.8, fire=.42, skull=.5, wave=.6))}[name]
 T = {'slam_023': [[(390,480),(400,380),(440,320),(480,330),(480,480),(440,600),(405,600)]], 'slam_024': [[(375,470),(385,380),(420,330),(480,330),(480,480),(455,560),(470,640),(390,640)]], 'slam_025': [[(340,420),(360,350),(410,310),(480,330),(480,470),(455,560),(470,640),(385,660),(375,520),(342,470)]],
   'slam_033': [[(345,480),(355,390),(385,340),(410,300),(490,320),(495,420),(455,540),(480,600),(440,660),(350,640),(345,560)], [(880,330),(960,310),(1010,360),(1025,470),(1015,560),(960,590),(910,570),(895,430)]]}
 T['slam_027'] = T['slam_029'] = [[(345,470),(355,390),(385,350),(410,310),(490,320),(480,480),(455,540),(480,590),(440,640),(360,620),(355,540)], T['slam_033'][1]]
@@ -27,14 +30,25 @@ elif name == 'saffron':  # toe of the kicking shoe
     up = [(350,130),(480,115),(650,115),(640,240),(530,305),(440,350),(400,330)]; ARM = {38: [(355,45),(450,70),(560,100),(620,150),(560,215),(410,220)], 39: [(370,60),(450,80),(560,100),(630,140),(600,220),(400,245)], 40: [(375,85),(450,95),(600,120),(650,200),(500,260),(400,275)], 44: up, 60: up, 64: up, 67: up, 70: up}
     FILL.update({f'palm_{k:03d}': [[((x + 90) / 1.579, y / 1.579) for x, y in q] for q in (H[k], CUFF[k]) if q] for k in H}); ARM = {f'palm_{k:03d}': [(x + 90, y) for x, y in q] for k, q in ARM.items()}  # inside ARM anything orange-brown is sleeve
 elif name != 'volt': FILL = {}
+ZOOM = json.load(open(f'{mat}/../zoom.json')) if os.path.exists(f'{mat}/../zoom.json') else {}  # camera push-in per frame, measured on the head
+def shape(F, A, H, W):  # dark clothes on a dark room: the room is tinted (red or teal), clothes are neutral, so colour finds what the matte lost
+    S = cv2.GaussianBlur(F, (0, 0), 1.1); B, G, R = S[..., 0], S[..., 1], S[..., 2]; Y = np.arange(H)[:, None]; b = (A > 45).astype(np.uint8)
+    if CFG['ink'] == 2: neu = (R - G < 12) & (R - B < 16) & (Y < H * .95)
+    else:
+        sk = cv2.morphologyEx(((R - B > 7) & (R - G < 13) & (R - G > -8) & (G > 26) & (G < 140) & (Y < H * .8)).astype(np.uint8), cv2.MORPH_OPEN, E(4)); n, l, st, _ = cv2.connectedComponentsWithStats(sk); sk = (st[l, 4] > 260) & (l > 0); sk = cv2.dilate(sk.astype(np.uint8), E(11)) * ((R - G < 16) & (G - R < 14)); b[sk > 0] = 0; b = cv2.morphologyEx(b, cv2.MORPH_OPEN, E(2)); neu = np.zeros((H, W), bool)
+    neu = cv2.morphologyEx(neu.astype(np.uint8), cv2.MORPH_OPEN, E(2)); n, l, st, _ = cv2.connectedComponentsWithStats(neu); hit = np.bincount(l.ravel(), b.ravel(), n) / np.maximum(st[:, 4], 1); keep = hit > .3; keep[0] = False; b |= (keep[l] & (cv2.dilate(b, E(45)) > 0)).astype(np.uint8)
+    b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, E(5)); n, l, st, _ = cv2.connectedComponentsWithStats(1 - b); room = (R - G > 30) if CFG['ink'] == 2 else (G - R > 5); m = np.bincount(l.ravel(), room.ravel(), n) / np.maximum(st[:, 4], 1); fill = (st[:, 4] < 220) | ((st[:, 4] < 9000) & (m < .5)); fill[0] = False; b[fill[l]] = 1; b[int(H * CFG['sole']):] = 0
+    b = cv2.morphologyEx(b, cv2.MORPH_OPEN, E(1)); n, l, st, _ = cv2.connectedComponentsWithStats(b); top = 1 + st[1:, 4].argmax(); near = np.unique(l[cv2.dilate((l == top).astype(np.uint8), E(30)) > 0]); keep = np.zeros(n, bool); keep[near] = True; keep &= st[:, 4] > 350; keep |= st[:, 4] > 9000; keep[0] = False; return keep[l].astype(np.uint8)
 def one(fn):
+    clip = fn.split('_')[0]; srcf = fn.replace(clip, CFG['plain'][clip]) if clip in CFG.get('plain', {}) else fn
     K = CFG.get('k', (.5, .62))[0 if fn.startswith(CFG['small'] or '-') else 1]
-    F = cv2.imread(f'{src}/{fn}').astype(np.float32); A = cv2.imread(f'{mat}/{fn}', -1)[..., 3]; H, W = A.shape
+    F = cv2.imread(f'{src}/{srcf}').astype(np.float32); A = cv2.imread(f'{mat}/{srcf}', -1)[..., 3]; H, W = A.shape
     b = (A > 110).astype(np.uint8); [cv2.fillPoly(b, [np.int32(np.array(q) * 1.579)], 1) for q in FILL.get(fn[:-4], [])]; b |= (cv2.fillPoly(b * 0, [np.int32(ARM[fn[:-4]])], 1) & (F[..., 2] - F[..., 0] > 32)) if name == 'saffron' and fn[:-4] in ARM else 0; b |= (cv2.imread(f"{mat}/{CFG['still'][fn.split('_')[0]]}", -1)[..., 3] > 110) if fn.split('_')[0] in CFG.get('still', {}) else 0; b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, E(3)); n, l, st, _ = cv2.connectedComponentsWithStats(1 - b)
     for i in range(1, n):
         if st[i, 4] < 2600: b[l == i] = 1
     b[int(H * CFG['sole']):] = 0; low = np.where(b.any(0), b.argmax(0), 0) > H * CFG['low']; b[:, low] = 0  # reflections and floor shadow
-    core = cv2.morphologyEx(b, cv2.MORPH_OPEN, E(5)); n, l, st, _ = cv2.connectedComponentsWithStats(core); core = (l == 1 + st[1:, 4].argmax()).astype(np.uint8); b = b & cv2.dilate(core, E(4))
+    if 'strong' in CFG: b = shape(F, A, H, W)
+    core = cv2.morphologyEx(b, cv2.MORPH_OPEN, E(5)); n, l, st, _ = cv2.connectedComponentsWithStats(core); core = (l == 1 + st[1:, 4].argmax()).astype(np.uint8); b = b & cv2.dilate(core, E(4)) if 'strong' not in CFG else b
     # backdrop: smooth surface fitted to the empty area, ignoring glow
     yy, xx = np.mgrid[0:H:8, 0:W:8]; u, v = xx / W - .5, yy / H - .5; free = (cv2.dilate(b, E(14))[::8, ::8] == 0) & (yy < H * .9); P = np.stack([np.ones_like(u), u, v, u * u, v * v, u * v], -1); f = F[::8, ::8]; ok = free.copy(); lum = f.sum(-1); ok &= lum < np.percentile(lum[free], 45) + 6
     co = np.linalg.lstsq(P[ok], f[ok], rcond=None)[0]; Y, X = np.mgrid[0:H, 0:W].astype(np.float32); U, V = X / W - .5, Y / H - .5; bg = np.stack([np.ones_like(U), U, V, U * U, V * V, U * V], -1) @ co.astype(np.float32)
@@ -45,20 +59,26 @@ def one(fn):
     if fn.startswith(('slam_019', 'slam_020', 'power_051')): top = np.clip(Y / 60, 0, 1); a = a * top; glow = glow * top[..., None]  # hands leave the picture here
     if fn.startswith('punch_02') or fn.startswith('punch_03'): top = np.where(X < 610, np.clip(Y / 120, 0, 1), 1); a = a * top; glow = glow * top[..., None]
     if fn.startswith('power_'): top = np.clip(Y / 130, 0, 1) ** 1.5; glow = glow * top[..., None]; a = a * (np.clip(Y / 60, 0, 1) if fn[6:9] in ('054', '058', '066', '075') else 1)
-    if CFG.get('ink'):  # effects drawn as flat bright ink: key them by colour and keep them solid instead of adding light
+    if 'strong' in CFG:  # same idea for red or mint ink over a room of the same hue: bright strokes, plus dimmer paint right beside them
+        ch, o = (F[..., 2], F[..., 1]) if CFG['ink'] == 2 else (F[..., 1], F[..., 2]); sat = ch - o; hot = F.min(-1) > 175; x0, x1, y0, y1 = CFG['clear'].get(clip, (0, 0, 0, 0)); ban = (X >= x0 * W) & (X <= x1 * W) & (Y >= y0 * H) & (Y <= y1 * H)
+        up = CFG['strong'] + 38 * (Y > CFG['floor'].get(clip, CFG['floor']['_']) * H); body = cv2.erode(b, E(2)) > 0; st1 = ((ch > up) & ((sat > 34) | (hot & (b == 0)))) & ~ban; n, l, st, _ = cv2.connectedComponentsWithStats(st1.astype(np.uint8)); st1 &= st[l, 4] > 45
+        near2 = cv2.dilate(st1.astype(np.uint8), E(7)); ink = np.clip((ch - CFG['weak']) / (CFG['strong'] - CFG['weak']), 0, 1) * np.clip((sat - 18) / 16 + hot, 0, 1) * (cv2.GaussianBlur(near2.astype(np.float32), (0, 0), 2)) * ~ban; q = CFG['close'].get(clip)
+        if q: full = cv2.erode(cv2.morphologyEx(cv2.copyMakeBorder(st1.astype(np.uint8), 40, 40, 40, 40, cv2.BORDER_REPLICATE), cv2.MORPH_CLOSE, E(q)), E(1))[40:-40, 40:-40]; ink = np.maximum(ink, cv2.GaussianBlur(full.astype(np.float32), (0, 0), 1.2))
+        edge = np.clip(np.minimum.reduce([X, W - 1 - X]) / (W * .07), 0, 1); ink *= edge * np.clip(Y / 40, 0, 1); a = np.maximum(a * np.clip(np.minimum(X, W - 1 - X) / 26, 0, 1), ink); glow[:] = 0
+    elif CFG.get('ink'):  # effects drawn as flat bright ink: key them by colour and keep them solid instead of adding light
         r, bl = F[..., 2], F[..., 0]; ink = np.clip((r - 118) / 50, 0, 1) * np.clip(np.maximum((r - bl - 45) / 40, (r - 205) / 30), 0, 1); holes = (ink > .5).astype(np.uint8); full = cv2.morphologyEx(holes, cv2.MORPH_CLOSE, E(4)) if fn.startswith('power') else holes
         ink = np.maximum(ink, cv2.GaussianBlur(full.astype(np.float32), (0, 0), 1) * (full > 0)); ink *= np.clip(np.minimum.reduce([X, W - 1 - X, Y * 1.1]) / (W * .08), 0, 1); a = np.maximum(a, ink); glow[:] = 0
     C = np.where(a[..., None] > 0, F * a[..., None] + glow * (1 - a[..., None]), glow); C = cv2.resize(C, None, fx=K, fy=K, interpolation=cv2.INTER_AREA); a = cv2.resize(a, (C.shape[1], C.shape[0]), interpolation=cv2.INTER_AREA)
     if name != 'volt':  # drifting dust specks are backdrop, not light from the fighter
-        n, l, st, _ = cv2.connectedComponentsWithStats((C.max(-1) > 14).astype(np.uint8)); keep = st[:, 4] > 70; soft = cv2.GaussianBlur(keep[l].astype(np.float32) * (l > 0), (0, 0), 1.2).clip(0, 1) if keep.any() else np.ones_like(a); C *= soft[..., None]; a = a * np.maximum(soft, cv2.dilate(keep[l].astype(np.uint8) * (l > 0).astype(np.uint8), E(4))) if CFG.get('ink') else a; C = np.where(C.max(-1, keepdims=True) < 5, 0, C)
+        n, l, st, _ = cv2.connectedComponentsWithStats(((C.max(-1) > 14) | (a > .5) * ('strong' in CFG)).astype(np.uint8)); keep = st[:, 4] > 70; soft = cv2.GaussianBlur(keep[l].astype(np.float32) * (l > 0), (0, 0), 1.2).clip(0, 1) if keep.any() else np.ones_like(a); C *= soft[..., None]; a = a * np.maximum(soft, cv2.dilate(keep[l].astype(np.uint8) * (l > 0).astype(np.uint8), E(4))) if CFG.get('ink') else a; C = np.where(C.max(-1, keepdims=True) < 5, 0, C)
     on = (a > .05) | (C.max(-1) > 16); on = cv2.morphologyEx(on.astype(np.uint8), cv2.MORPH_OPEN, E(1)); y, x = np.where(on); y0, y1, x0, x1 = max(0, y.min() - 4), min(C.shape[0], y.max() + 5), max(0, x.min() - 4), min(C.shape[1], x.max() + 5)
-    ys, xs = np.where(a > .5); h0, h1 = ys.min(), ys.max(); band = (ys > h0 + .42 * (h1 - h0)) & (ys < h0 + .6 * (h1 - h0)); return fn[:-4], C[y0:y1, x0:x1], a[y0:y1, x0:x1], [int(x0), int(y0)], float(np.median(xs[band])), int(h1), int(h1 - h0), .62 / K
+    ys, xs = np.where(a > .5); h0, h1 = ys.min(), ys.max(); band = (ys > h0 + .42 * (h1 - h0)) & (ys < h0 + .6 * (h1 - h0)); return fn[:-4], C[y0:y1, x0:x1], a[y0:y1, x0:x1], [int(x0), int(y0)], float(np.median(xs[band])), int(h1), int(h1 - h0), .62 / K * ZOOM.get(srcf[:-4], 1)
 if __name__ == '__main__':
     fs = [f'{k}_{int(i):03d}.png' for k, v in CFG['use'].items() for i in v.split()]
     with ProcessPoolExecutor(4) as ex: R = list(ex.map(one, fs))
     ground = {}
     for r in R: ground.setdefault(r[0].split('_')[0], []).append(r[5] * r[7])
-    ground = {k: float(np.percentile(v, 70)) for k, v in ground.items()}; S = 2048; sheets = []; meta = {}
+    ground = {k: float(np.percentile(v, 70)) for k, v in ground.items()}; own = {r[0]: r[5] * r[7] for r in R} if ZOOM and name != 'saffron' else {}; S = 2048; sheets = []; meta = {}
     for r in sorted(R, key=lambda r: -r[1].shape[0]):
         h, w = r[1].shape[0] + 4, r[1].shape[1] + 4; h += h % 2; w += w % 2; spot = None
         for i, sh in enumerate(sheets):
@@ -67,7 +87,7 @@ if __name__ == '__main__':
             if not spot and sh['y'] + h <= S: row = [sh['y'], h, 0]; sh['rows'].append(row); sh['y'] += h; spot = (i, row)
             if spot: break
         if not spot: sheets.append(dict(c=np.zeros((S, S, 3), np.float32), a=np.zeros((S, S), np.float32), rows=[[0, h, 0]], y=h)); spot = (len(sheets) - 1, sheets[-1]['rows'][0])
-        i, row = spot; x, y = row[2], row[0]; row[2] += w; hh, ww = r[2].shape; sheets[i]['c'][y:y + hh, x:x + ww] = r[1]; sheets[i]['a'][y:y + hh, x:x + ww] = r[2]; g = ground[r[0].split('_')[0]]; meta[r[0]] = [i, x, y, ww, hh, round((r[3][0] - r[4]) * r[7], 1), round(r[3][1] * r[7] - g, 1), round(r[7], 3)]
+        i, row = spot; x, y = row[2], row[0]; row[2] += w; hh, ww = r[2].shape; sheets[i]['c'][y:y + hh, x:x + ww] = r[1]; sheets[i]['a'][y:y + hh, x:x + ww] = r[2]; g = own[r[0]] if own and not r[0].startswith('idle') else ground[r[0].split('_')[0]]; meta[r[0]] = [i, x, y, ww, hh, round((r[3][0] - r[4]) * r[7], 1), round(r[3][1] * r[7] - g, 1), round(r[7], 3)]
     hs = []
     for i, s in enumerate(sheets):
         h = min(S, (s['y'] + 7) // 8 * 8); hs.append(h); c, a = s['c'][:h], s['a'][:h]
