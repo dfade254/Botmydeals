@@ -16,7 +16,8 @@ for n in sys.argv[3:]:
     for q in I['frames']:
         s = q['s']
         if s not in sheets: sheets[s] = (cv2.imread(f'{gen}/out/{n}{s}.png').astype(np.float32), cv2.imread(f'{gen}/src/{n}{s}_m.png', 0))
-        cx, cy = (q['c'] % 3) * 416, (q['c'] // 3) * 416; F = sheets[s][0][cy:cy + 416, cx:cx + 416]; a = matte(F, sheets[s][1][cy:cy + 416, cx:cx + 416]); F, a = heads.paste(F, a, n, q['hx'] * q['f'] + q['x'] - cx, q['hy'] * q['f'] + q['y'] - cy, q['f']); ys, xs = np.where(a > .1); x0, x1, y0, y1 = max(0, xs.min() - 2), min(416, xs.max() + 3), max(0, ys.min() - 2), min(416, ys.max() + 3)
+        cx, cy = (q['c'] % 3) * 416, (q['c'] // 3) * 416; F = sheets[s][0][cy:cy + 416, cx:cx + 416]; a = matte(F, sheets[s][1][cy:cy + 416, cx:cx + 416]); inn = cv2.GaussianBlur((cv2.erode((a > .9).astype(np.uint8), E(2)) > 0).astype(np.float32), (0, 0), .8)[..., None]; ink = cv2.erode(F, E(3)); F = F * inn + np.minimum(F, ink * 1.1) * (1 - inn)  # no paper colour left on the outline
+        F, a = heads.paste(F, a, n, q['hx'] * q['f'] + q['x'] - cx, q['hy'] * q['f'] + q['y'] - cy, q['f']); ys, xs = np.where(a > .1); x0, x1, y0, y1 = max(0, xs.min() - 2), min(416, xs.max() + 3), max(0, ys.min() - 2), min(416, ys.max() + 3)
         _, _, _, _, _, ox, oy, z = B['frames'][q['k']]; k = z / q['f']; R.append((q['k'], (F * a[..., None])[y0:y1, x0:x1], a[y0:y1, x0:x1], ox + (cx + x0 - q['x']) * k, oy + (cy + y0 - q['y']) * k, k))
     packs = []; meta = {}
     for r in sorted(R, key=lambda r: -r[1].shape[0]):

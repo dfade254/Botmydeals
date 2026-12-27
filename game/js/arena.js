@@ -16,7 +16,7 @@ const later = []; const after = (t, f) => later.push([t, f]);
 // who the player is fighting: the nearest one standing in the direction they push or face
 const target = () => { if (mode === 'free') return foes[0] || nobody; let b = nobody, s = 1e9; const w = me.ctl ? Math.sign(me.ctl) : me.dir; for (const f of foes) { if (f.hp <= 0 || f.gone) continue; const g = f.x - me.x, q = Math.abs(g) + (Math.sign(g) === w ? 0 : me.ctl ? 3.5 : 1.6) + (f.st === 'down' ? 1.5 : 0) + Math.abs(f.y - me.y) * .3; if (q < s) { s = q; b = f; } } return b; };
 const G = {
-  fx, edge: 9, lim: a => mode === 'free' ? [-9, 9] : a === me ? [camp.lo, camp.hi] : [camp.lo - 3, camp.hi + 3], other: a => a === me ? target() : me, last: (m, a) => a.hitN >= m.hits.length - 1, shake: v => { if (!calm) shk = Math.max(shk, v); }, flash: (c, k) => { post.u.flashC.value.set(c); post.u.flash.value = calm ? k * .25 : k; },
+  fx, edge: 9, lim: a => mode === 'free' ? [-9, 9] : a === me || (a.inside ||= a.x > camp.lo + .2 && a.x < camp.hi - .2) ? [camp.lo, camp.hi] : [camp.lo - 3, camp.hi + 3], other: a => a === me ? target() : me, last: (m, a) => a.hitN >= m.hits.length - 1, shake: v => { if (!calm) shk = Math.max(shk, v); }, flash: (c, k) => { post.u.flashC.value.set(c); post.u.flash.value = calm ? k * .25 : k; },
   shock(a) { for (const b of a === me ? foes : [me]) if (Math.abs(b.x - a.x) <= 3.4 && b.inv <= 0 && b.hp > 0) b.hurt({ dir: Math.sign(b.x - a.x) || 1, power: 0, hitN: 9 }, { dmg: 6, push: 9, launch: 5, hits: [0] }, true); hud(); },
   revive(a) { if (mode === 'story') return camp.revive(a); a.hp = 100; a.en = Math.max(a.en, 40); hud(); return true; },
   strike(a, m, i) {
