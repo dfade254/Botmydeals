@@ -3,7 +3,7 @@
 const S = Math.sin, PI = Math.PI;
 export const STANCE = { // how each fighter stands ready: widen the drawn feet by w, sink the hips by hy
   volt: { hy: .15, w: .2 }, titan: { hy: .17, w: .3 }, saffron: { hy: .05, w: .08 }, mortis: { hy: .09, w: .1 }, slain: { hy: .07, w: .16, deep: .62 }, zombi: { hy: .15, w: .3 }, blackout: { hy: .13, w: .1 }, hellchain: { hy: .11, w: .14, deep: .85 } };
-export function stance(p) { const s = STANCE[p.a.name], q = s.deep || 1; return { hy: s.hy, Fx: p.feet.F + s.w, Kx: p.feet.K - s.w * .9, deep: q }; }
+export function stance(p) { const s = STANCE[p.a.name] || p.a.stance || { hy: .12, w: .16 }, q = s.deep || 1; return { hy: s.hy, Fx: p.feet.F + s.w, Kx: p.feet.K - s.w * .9, deep: q }; }
 // run cycle: the foot pushes back along the ground, then whips forward off it
 export function run(ph, b, sprint) {
   const foot = u => { u = (u / (2 * PI)) % 1; if (u < 0) u += 1; const s = sprint ? .92 : .72; if (u < .42) return [s - u / .42 * 2 * s, 0, 0]; const v = (u - .42) / .58; return [-s + (1 - Math.cos(v * PI)) * s, S(v * PI) * (sprint ? .62 : .48), -58 * S(v * PI) * (1 - v)]; };

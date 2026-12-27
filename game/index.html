@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Eight Devils: character test arena</title>
-<meta name="claude:search" content="A playable test arena for the anime action game Eight Devils. Pick any of eight fighters, drawn from their original artwork, then dash, chain combos, launch, juggle, dodge and power up against a rival that fights back.">
+<meta name="claude:search" content="An anime side-view action game, Eight Devils. Pick any of eight fighters and play a five-chapter story against waves of ninjas and their bosses, or spar in a free fight. Dash, chain combos, launch, juggle, dodge and power up with touch buttons, keyboard or gamepad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="css/arena.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head>
 <body><canvas id="view" aria-label="Fight view"></canvas>
-<header><div><b id="name"></b><i><s id="hp"></s></i><i class="en"><s id="en"></s></i></div><div id="foe"><b id="fname"></b><i><s id="fhp"></s></i></div></header>
+<header><div><b id="name"></b><i><s id="hp"></s></i><i class="en"><s id="en"></s></i></div><div id="foe"><b id="fname"></b><i><s id="fhp"></s></i><i class="gd" hidden><s id="grd"></s></i></div></header>
 <div id="opt"><button id="who" aria-haspopup="dialog">Fighters</button><button id="dummy" aria-pressed="false">Rival: fights</button><button id="snd" aria-pressed="true">Sound on</button></div>
 <div id="combo"><span id="hits">0</span> <small id="hitw">HITS!</small><em id="rank"></em></div><div id="ban" role="status"></div>
 <div id="pad" role="group" aria-label="Move pad: slide left or right, double tap to dash"><u id="knob"></u></div>
 <div id="act"><button data-k="power" id="bp">Power</button><button data-k="special" id="bs">Special</button><button data-k="jump">Jump</button><button data-k="dash">Dash</button><button data-k="attack" class="big">Attack</button></div>
-<div id="sel" role="dialog" aria-modal="true" aria-labelledby="selh"><div><h1 id="selh">Choose your fighter</h1><button id="back" hidden>Back to fight</button></div><nav id="pick"></nav></div>
+<div id="go" hidden>Go <span></span></div>
+<div id="sel" class="sheet" role="dialog" aria-modal="true" aria-labelledby="selh"><div class="bar"><h1 id="selh">Choose your Devil</h1><button id="back" hidden>Back to fight</button></div><div id="modes" role="group" aria-label="Game mode"><button id="mStory" aria-pressed="true">Story</button><button id="mFree" aria-pressed="false">Free fight</button></div><nav id="pick"></nav></div>
+<div id="map" class="sheet" role="dialog" aria-modal="true" aria-labelledby="mh" hidden><div class="bar"><h1 id="mh"></h1><button id="mb">Change fighter</button></div><div class="two"><div id="mp"></div><nav id="ml"></nav></div></div>
+<div id="talk" role="dialog" aria-modal="true" aria-labelledby="who2" hidden><button id="nextw"><i id="pic"></i><span><b id="who2"></b><span id="words"></span><em>Tap to go on</em></span></button></div>
+<div id="over" role="dialog" aria-modal="true" aria-labelledby="ot" hidden><div><h1 id="ot"></h1><p id="ox"></p><strong id="or"></strong><dl id="ol"></dl><button id="o1"></button><button id="o2">Play it again</button><button id="o3">Chapters</button></div></div>
 <p id="load">Loading fighters…</p>
 <script type="module" src="js/arena.js"></script></body></html>
