@@ -13,6 +13,11 @@ model can replace the renderer without touching anything else.
 The full product (sales, course and webinar bots with create, talk, edit and admin pages) is in
 [`botbuilder/`](botbuilder/README.md). Run: `uvicorn botbuilder.app:app`.
 
+## Hushbox (mobile app)
+
+A private AI chat app for Android and iPhone that runs models on the phone. It's separate from
+everything else here: see [`mobile/`](mobile/README.md).
+
 ## How it works
 
 ```
